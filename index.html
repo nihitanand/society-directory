@@ -60,7 +60,7 @@ const DB = firebase.database();
 const DB_PATH = "society/contacts/v1";
 const DUES_PATH = "society/dues/v1";
 const ADMIN_PASSWORD = "ccpt@123";
-const APP_VERSION = "v3.3";
+const APP_VERSION = "v3.3.2";
 
 const { useState, useEffect } = React;
 
@@ -2355,7 +2355,8 @@ function App() {
         });
       }
       const sus = (r.others||[]).filter(o=>o.closing!==null && Math.abs(o.closing)>0.005);
-      setLedgerParsed({flats, ledgers:r.ledgers.length, latest:r.latest, asof:(r.period&&r.period.to)||r.latest,
+      const pTo=(r.period&&r.period.to)||r.latest, today=todayISO();
+      setLedgerParsed({flats, ledgers:r.ledgers.length, latest:r.latest, asof:(pTo && pTo>today) ? today : pTo,
                        period:r.period, others:sus, spliced, lumped, check:r.check, fileName:file.name});
     } catch(e){ console.error(e); notify("Could not read this ledger PDF","error"); }
     setLedgerBusy(null);
@@ -2374,6 +2375,26 @@ function App() {
                            periodFrom:(ledgerParsed.period&&ledgerParsed.period.from)||"", spliced:ledgerParsed.spliced||0,
                            lumped:ledgerParsed.lumped||0, others:(ledgerParsed.others||[]).map(o=>({name:o.name,closing:o.closing}))},
                      flats:ledgerParsed.flats};
+    /* a ledger PDF of one tower only replaces that tower: keep the other tower's flats already stored */
+    const tw = [...new Set(Object.keys(ledgerParsed.flats).map(u=>u.charAt(4)))];
+    if(tw.length===1 && ledger && ledger.flats){
+      const T = tw[0], keep = {};
+      Object.keys(ledger.flats).forEach(u=>{ if(u.charAt(4)!==T) keep[u]=ledger.flats[u]; });
+      payload.flats = Object.assign({}, keep, ledgerParsed.flats);
+      const towers = Object.assign({}, (ledger.meta&&ledger.meta.towers)||{});
+      const other = T==="A"?"B":"A";
+      if(!towers[other] && Object.keys(keep).length && ledger.meta)
+        towers[other] = {asof:ledger.meta.asof, fileName:ledger.meta.fileName, uploadedAt:ledger.meta.uploadedAt};
+      towers[T] = {asof:ledgerParsed.asof, fileName:ledgerParsed.fileName, uploadedAt:payload.meta.uploadedAt, ledgers:ledgerParsed.ledgers};
+      payload.meta.towers = towers;
+      const dates = Object.values(towers).map(t=>t.asof).filter(Boolean);
+      if(Object.keys(keep).length && dates.length) payload.meta.asof = dates.sort()[0];
+      payload.meta.fileName = Object.keys(towers).sort().map(k=>"Tower "+k+": "+towers[k].fileName).join(" · ");
+      payload.meta.ledgers = Object.keys(payload.flats).length;
+    } else if(tw.length>1){
+      const towers = {}; tw.forEach(T=>{ towers[T]={asof:ledgerParsed.asof, fileName:ledgerParsed.fileName, uploadedAt:payload.meta.uploadedAt}; });
+      payload.meta.towers = towers;
+    }
     setSyncSt("saving");
     DB.ref(LEDGER_PATH).set(payload)
       .then(()=>{ setSyncSt("synced"); notify("✅ Ledger saved — ageing as on "+fmtD(ledgerParsed.asof)); setLedgerParsed(null); setModal(null); })
