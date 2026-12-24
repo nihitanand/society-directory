@@ -1240,11 +1240,11 @@ function StatusPage({duesRows, calls, ageMap, osAsOn, ledgerAsOf}){
 const CL_PATH = (typeof window!=="undefined" && window.__CL_PATH) || "society/checklist/v1";
 const CL_START = "2026-12";
 const CL_SITE_URL = "https://residencyccpt.netlify.app/";
-const CL_DEFAULT_PINS = {pm:"2412", bod:"1912"};
 const CL_DEFAULT_FORM = {no:"CCPT/PSIPL/MC-01", version:"1.0", date:"2026-12-24",
   basis:"Facility Management Agreement (copy dated 23.12.2026)", agreement:"Facility Management Agreement w.e.f. 01.09.2026 (copy dated 23.12.2026)"};
 const CL_SITE = "The Residency, City Centre Patna, Lodipur, Patna-800001";
-const CL_DEFAULT_USERS = {u1:{name:"Pratim", designation:"Property Manager", empId:"", mobile:"94328 53024", email:"ResiCCPT.Patna@psipl.co.in", pin:"2412", active:true}};
+const CL_DEFAULT_PM = {name:"Pratim", designation:"Property Manager", mobile:"94328 53024", email:"ResiCCPT.Patna@psipl.co.in"};
+const CL_DEFAULT_DIRECTORS = ["Navin Kumar Agrawal (A-1505)","Gopal Bhalotia (B-0804)","Ramesh Kumar Sureka (B-1101)","Shyam Sunder Bhartia (A-0704)","Anup Kumar (B-0802)","Preeti Jain (B-1402)","Suman Lata Goyal (B-1304)","Digambar Prasad (A-1305)","Bimal Kumar Agrawal (B-1003)","Vijay Mittal (B-0402)","Ashok Kumar Choudhary (A-1704)","Rahul Kumar Agrawal (A-0304)","Priyadarshi Puneet (A-0204)","Pawan Kumar Agrawal (B-0603)","Sanjay Kumar Mohanka (A-0501)","Rajnesh Bajaj (A-1601)","Smit Sourabh (A-0901)","Kamesh Kumar (B-0301)","Sushil Kumar Tulsyan (A-0603)"];
 const CL_DEFAULT_MANPOWER = [
   {key:"apm",  role:"Assistant Property Manager – Technical", sanc:1},
   {key:"am",   role:"Assistant Manager", sanc:1},
@@ -1287,7 +1287,7 @@ const clDueText = c => c.rule==="every" ? "Every month" : c.rule==="quarterly" ?
   (toArr(c.months).length ? toArr(c.months).map(Number).sort((a,b)=>a-b).map(x=>CL_MON[x-1]).join(", ") : "Every month until due month is fixed");
 const clSortChecks = arr => arr.slice().sort((a,b)=>(Number(a.sr)||999)-(Number(b.sr)||999));
 const clFiles = it => toArr(it && it.files).filter(f=>f && f.id);
-const clNeedsEv = it => it && (it.status==="Done"||it.status==="Partly done") && !clFiles(it).length;
+const clNeedsEv = it => it && !it.evNA && (it.status==="Done"||it.status==="Partly done") && !clFiles(it).length;
 const clNeedsRem = it => it && (it.status==="Partly done"||it.status==="Not done") && !String(it.remarks||"").trim();
 const clFmtDate = iso => iso ? iso.slice(8,10)+"."+iso.slice(5,7)+"."+iso.slice(0,4) : "";
 const clNum = v => (v===undefined||v===null||v==="") ? "" : Number(v);
@@ -1372,7 +1372,7 @@ function clMonthRows(checks, month, ym){
 function clBuildPdf(o){
   const {ym, rows: rows0, month, form, manpower} = o;
   const items=(month&&month.items)||{}, comp=(month&&month.complaints)||{}, mp=(month&&month.manpower)||{};
-  const fb=(month&&month.filledBy)||{}, rv=(month&&month.review)||null, issues=toArr(month&&month.issues);
+  const fb=(month&&month.filledBy)||{}, revs=toArr(month&&month.reviews).filter(Boolean), rv=revs.length?revs[revs.length-1]:null, issues=toArr(month&&month.issues);
   const subs=toArr(month&&month.submissions); const last=subs.length?subs[subs.length-1]:null;
   const subType = last ? (last.type||"Original") : "Draft";
   const rows = rows0.map(c=>({...c, activity:clPdfTxt(c.activity), section:clPdfTxt(c.section), ref:clPdfTxt(c.ref), evidence:clPdfTxt(c.evidence), freq:clPdfTxt(c.freq)}));
@@ -1396,7 +1396,7 @@ function clBuildPdf(o){
     doc.setTextColor(...NAVY); doc.setFont("helvetica","bold"); doc.setFontSize(9); doc.text(text, M+2, y+4.2); doc.setTextColor(20,20,20); return y+6; };
   const T = (opts) => { doc.autoTable({theme:"grid", margin:{left:M,right:M,top:top+2,bottom:12}, styles:{fontSize:8,cellPadding:1.4,lineColor:LINE,lineWidth:0.15,textColor:[20,20,20],valign:"middle"},
       headStyles:{fillColor:NAVY,textColor:255,fontStyle:"bold",halign:"center"}, showHead:"everyPage", didDrawPage:header, ...opts}); return doc.lastAutoTable.finalY; };
-  const kv = (y, pairs, cols) => T({startY:y, theme:"plain", body:pairs, styles:{fontSize:8.3,cellPadding:1.3}, columnStyles:cols||{}, didParseCell:d=>{ if(d.column.index%2===0) d.cell.styles.fontStyle="bold"; else d.cell.styles.fillColor=FILL; }});
+  const kv = (y, pairs, cols) => T({startY:y, theme:"plain", body:pairs, styles:{fontSize:8.1,cellPadding:1.05}, columnStyles:cols||{}, didParseCell:d=>{ if(d.column.index%2===0) d.cell.styles.fontStyle="bold"; else d.cell.styles.fillColor=FILL; }});
   /* evidence index (numbered so Part B can refer to it) */
   const evIdx=[]; rows.forEach(c=>{ clFiles(items[c.id]).forEach(f=>{ evIdx.push({sr:c.sr, id:f.id, name:f.name, type:f.type, ref:"E"+(evIdx.length+1)}); }); });
   const evRefs = cid => evIdx.filter(e=>e.sr===(rows.find(r=>r.id===cid)||{}).sr).map(e=>e.ref).join(", ");
@@ -1409,8 +1409,8 @@ function clBuildPdf(o){
                  ["Site:", CL_SITE, "Agreement ref.:", {content:form.agreement, colSpan:5}]],
             {0:{cellWidth:22},2:{cellWidth:22},4:{cellWidth:24},6:{cellWidth:20}});
   y = band(y+2, "2. Filled by (PSIPL)");
-  y = kv(y+0.5, [["Name:", fb.name||"", "Designation:", fb.designation||"", "PSIPL Employee ID:", fb.empId||""],
-                 ["Mobile:", fb.mobile||"", "Email:", fb.email||"", "Date:", last?subAt:""],
+  y = kv(y+0.5, [["Name:", fb.name||"", "Designation:", fb.designation||"", "Mobile:", fb.mobile||""],
+                 ["Email:", fb.email||"", "Organisation:", "Property Solutions (India) Pvt Ltd (PSIPL)", "Date:", last?subAt:""],
                  ["Declaration:", {content:(fb.declared?"[X] ":"[  ] ")+"I confirm the above information is correct and supported by site records.", colSpan:3}, "Signature:", fb.declared&&last?"Submitted electronically via CCPT portal by "+(fb.name||"")+" on "+subAt:""]],
             {0:{cellWidth:26},2:{cellWidth:24},4:{cellWidth:30}});
   y = band(y+2, "3. Manpower deployment (Annexure IA)");
@@ -1418,7 +1418,7 @@ function clBuildPdf(o){
   const sum = k => manpower.reduce((s,r)=>s+(Number((mp[r.key]||{})[k])||0),0);
   const any = k => manpower.some(r=>clNum((mp[r.key]||{})[k])!=="");
   mpRows.push(["Total", manpower.reduce((s,r)=>s+Number(r.sanc||0),0), any("deployed")?sum("deployed"):"", any("mandays")?sum("mandays"):"", any("extra")?sum("extra"):"", any("vacancy")?sum("vacancy"):"", ""]);
-  y = T({startY:y+0.5, head:[["Position","Sanctioned","Deployed","Man-days worked","Extra duty days","Vacancy / absence days","Remarks"]], body:mpRows,
+  y = T({startY:y+0.5, head:[["Position","Sanctioned","Deployed","Man-days worked","Extra duty days","Vacancy / absence days","Remarks"]], body:mpRows, styles:{fontSize:7.8,cellPadding:1.05,lineColor:LINE,lineWidth:0.15,valign:"middle"},
     columnStyles:{0:{cellWidth:70},1:{halign:"center",cellWidth:20},2:{halign:"center",cellWidth:22},3:{halign:"center",cellWidth:28},4:{halign:"center",cellWidth:26},5:{halign:"center",cellWidth:34}},
     didParseCell:d=>{ if(d.section!=="body") return; if(d.row.index===mpRows.length-1){ d.cell.styles.fontStyle="bold"; d.cell.styles.fillColor=BAND; }
       else if(d.column.index>=2) d.cell.styles.fillColor=FILL;
@@ -1428,7 +1428,7 @@ function clBuildPdf(o){
   const csum = k => CL_PRI.reduce((s,[p])=>s+(Number(clComp(comp,p)[k])||0),0);
   const cany = k => CL_PRI.some(([p])=>clNum(clComp(comp,p)[k])!=="");
   cRows.push(["Total","", cany("received")?csum("received"):"", cany("within")?csum("within"):"", cany("outside")?csum("outside"):"", cany("pending")?csum("pending"):"", ""]);
-  y = T({startY:y+0.5, head:[["Priority","Response / resolution time","Received","Resolved within SLA","Resolved outside SLA","Pending at month-end","Remarks"]], body:cRows,
+  y = T({startY:y+0.5, head:[["Priority","Response / resolution time","Received","Resolved within SLA","Resolved outside SLA","Pending at month-end","Remarks"]], body:cRows, styles:{fontSize:7.8,cellPadding:1.05,lineColor:LINE,lineWidth:0.15,valign:"middle"},
     columnStyles:{0:{cellWidth:26},1:{cellWidth:72},2:{halign:"center",cellWidth:20},3:{halign:"center",cellWidth:28},4:{halign:"center",cellWidth:28},5:{halign:"center",cellWidth:28}},
     didParseCell:d=>{ if(d.section!=="body") return; if(d.row.index===3){ d.cell.styles.fontStyle="bold"; d.cell.styles.fillColor=BAND; } else if(d.column.index>=2) d.cell.styles.fillColor=FILL;
       if(d.column.index===4 && d.row.index<3 && Number(clComp(comp,CL_PRI[d.row.index][0]).outside)>0) d.cell.styles.textColor=[170,20,20]; }});
@@ -1442,7 +1442,7 @@ function clBuildPdf(o){
   const body=[]; const meta=[]; let lastSec="";
   rows.forEach(c=>{ if(c.section!==lastSec){ body.push([{content:c.section, colSpan:11, styles:{fillColor:BAND,textColor:NAVY,fontStyle:"bold",fontSize:8.5,halign:"left"}}]); meta.push(null); lastSec=c.section; }
     const it=items[c.id]||{}; const n=clFiles(it).length;
-    body.push([c.sr, c.activity+"\nRef: "+c.ref+"  |  Evidence: "+c.evidence+"  |  Due: "+clPdfTxt(clDueText(c)), c.freq, "","","","","", clFmtDate(it.date), n?evRefs(c.id):"", clPdfTxt(it.remarks||"")]);
+    body.push([c.sr, c.activity+"\nRef: "+c.ref+"  |  Evidence: "+c.evidence+"  |  Due: "+clPdfTxt(clDueText(c)), c.freq, "","","","","", clFmtDate(it.date), n?evRefs(c.id):(it.evNA?"N/A":""), clPdfTxt(it.remarks||"")]);
     meta.push({c,it,n}); });
   T({startY:top+3.5, head:[["Sr","Activity / check","Frequency","Done","Partly","Not done","Not due","NA","Date done","Evidence attached","Remarks"]], body,
     styles:{fontSize:7.8,cellPadding:1.3,lineColor:LINE,lineWidth:0.15,valign:"middle"},
@@ -1463,6 +1463,7 @@ function clBuildPdf(o){
         if(sel){ doc.setFillColor(...NAVY); doc.circle(cx,cy,0.9,"F"); }
       }
       if(d.column.index===9){
+        if(!m.n && m.it.evNA) return;
         const bx=d.cell.x+2, by=cy-1.6; doc.setDrawColor(...NAVY); doc.setLineWidth(0.3); doc.rect(bx,by,3.2,3.2,"S");
         if(m.n){ doc.setLineWidth(0.45); doc.line(bx+0.5,by+1.7,bx+1.3,by+2.6); doc.line(bx+1.3,by+2.6,bx+2.8,by+0.6); }
         if(!m.n && clNeedsEv(m.it)){ doc.setTextColor(170,20,20); doc.setFontSize(6.5); doc.text("missing", bx+4, cy+1); doc.setTextColor(20,20,20); }
@@ -1491,8 +1492,11 @@ function clBuildPdf(o){
   y = kv(y+0.5, [["Overall rating:", {content:CL_RATINGS.map(rate).join("      "), colSpan:3}, "Reviewed by (name):", rv?rv.name:"", "Date:", rv?clFmtDate(rv.date):""],
                  ["Remarks:", {content:rv?clPdfTxt(rv.remarks||""):"", colSpan:5}, "Signature:", rv?"Reviewed electronically via CCPT portal on "+(rv.at||""):""]],
             {0:{cellWidth:26},1:{cellWidth:40},2:{cellWidth:40},3:{cellWidth:40},4:{cellWidth:32},5:{cellWidth:48},6:{cellWidth:18},7:{cellWidth:37}});
+  if(revs.length>1) y = T({startY:y+1.5, head:[[{content:"Review history ("+revs.length+" reviews – latest shown above)",colSpan:6}],["#","Date","Director","Rating","On submission","Remarks"]],
+    body:revs.map((x,i)=>[i+1, clFmtDate(x.date), clPdfTxt(x.name), x.rating, x.onSub||"", clPdfTxt(x.remarks||"")]),
+    columnStyles:{0:{cellWidth:8,halign:"center"},1:{cellWidth:20,halign:"center"},2:{cellWidth:55},3:{cellWidth:32},4:{cellWidth:28}}});
   if(y > H-40){ doc.addPage(); header(); y=top-2; }
-  y = band(y+2, "Evidence index – click a link to open the file in the CCPT portal (PIN required)");
+  y = band(y+2, "Evidence index – click a link to open the file in the CCPT portal");
   T({startY:y+0.5, head:[["Ref","Sr","Activity / check","File","Link"]],
     body: evIdx.length ? evIdx.map(e=>{ const c=rows.find(r=>r.sr===e.sr)||{}; return [e.ref, e.sr, c.activity||"", clPdfTxt(e.name), "Open"]; }) : [[{content:"No evidence uploaded.", colSpan:5, styles:{halign:"center",textColor:[110,110,110]}}]],
     columnStyles:{0:{cellWidth:12,halign:"center"},1:{cellWidth:10,halign:"center"},2:{cellWidth:120},4:{cellWidth:18,halign:"center"}},
@@ -1513,14 +1517,15 @@ function clExportXlsx(ym, rows, month, manpower){
   XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows.map(c=>{ const it=items[c.id]||{}; const n=clFiles(it).length;
     return {"Sr":c.sr,"Section":c.section,"Activity / check":c.activity,"Frequency":c.freq,"Due":clDueText(c),"Agreement reference":c.ref||"",
       "Evidence required":c.evidence||"","Status":it.status||"Pending","Date done":clFmtDate(it.date),"Remarks":it.remarks||"",
-      "Evidence files":n,"Evidence missing":clNeedsEv(it)?"YES":"","Files":clFiles(it).map(f=>f.name).join("; ")}; })),"Part B Checklist");
+      "Evidence files":n,"Evidence":it.evNA?"Not applicable":(n?"Attached":(clNeedsEv(it)?"MISSING":"")),"Files":clFiles(it).map(f=>f.name).join("; ")}; })),"Part B Checklist");
   XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(manpower.map(r=>{ const e=mp[r.key]||{}; return {"Position":r.role,"Sanctioned":r.sanc,"Deployed":clNum(e.deployed),"Man-days worked":clNum(e.mandays),"Extra duty days":clNum(e.extra),"Vacancy / absence days":clNum(e.vacancy),"Remarks":e.remarks||""}; })),"Manpower");
   XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(CL_PRI.map(([p,nm,t])=>{ const r=clComp(comp,p); return {"Priority":p+" "+nm,"SLA":t,"Received":clNum(r.received),"Within SLA":clNum(r.within),"Outside SLA":clNum(r.outside),"Pending":clNum(r.pending),"Remarks":r.remarks||""}; })),"Complaints");
   XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(toArr(month&&month.issues).filter(x=>x&&(x.issue||x.action)).map((x,i)=>({"#":i+1,"Issue":x.issue||"","Corrective action":x.action||"","Responsibility":x.owner||"","Target date":clFmtDate(x.target),"Status":x.status||"Open"}))),"Issues");
-  const rv=(month&&month.review)||{};
+  const rvs=toArr(month&&month.reviews).filter(Boolean); const rv=rvs.length?rvs[rvs.length-1]:{};
   XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet([{"Month":clYmLong(ym),"Form version":(month&&month.formVersion)||"","Submission":toArr(month&&month.submissions).map(x=>x.type+" "+x.at).join(" | ")||"Draft",
     "Checks due":s.due,"Applicable":s.applicable,"Done":s.done,"Partly done":s.partly,"Not done":s.notdone,"Pending":s.pending,"Not due / NA":s.notdue+s.na,"% Done":s.pct,"Missing evidence":s.missingEv,
     "Review rating":rv.rating||"","Reviewed by":rv.name||"","Review date":clFmtDate(rv.date),"Review remarks":rv.remarks||""}]),"Summary");
+  if(rvs.length) XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rvs.map((x,i)=>({"#":i+1,"Date":clFmtDate(x.date),"Director":x.name,"Rating":x.rating,"On submission":x.onSub||"","Remarks":x.remarks||""}))),"Reviews");
   XLSX.writeFile(wb,"CCPT_PSIPL_Checklist_"+clYmLabel(ym)+".xlsx");
 }
 
@@ -1566,12 +1571,14 @@ function ClItemRow({c, it, locked, onSave, onUpload, onDelFile, busy, showErr}){
             <button onClick={()=>clOpenFile(f.id)} className="underline">{/pdf/i.test(f.type||f.name)?"📄":"🖼"} {f.name.length>22?f.name.slice(0,20)+"…":f.name}</button>
             {!locked && <button onClick={()=>onDelFile(f)} className="text-red-500 font-bold ml-1">✕</button>}
           </span>))}
-        {!locked && (
+        {!locked && !it.evNA && (
           <label className={`inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-full border cursor-pointer ${busy?"opacity-50":""} border-amber-300 text-amber-800 bg-amber-50`}>
             {busy?"Uploading…":"📎 Add photo / PDF"}
             <input type="file" accept="image/*,application/pdf" multiple className="hidden" disabled={busy}
               onChange={e=>{ const fl=Array.from(e.target.files||[]); e.target.value=""; if(fl.length) onUpload(fl); }}/>
           </label>)}
+        <label className={`inline-flex items-center gap-1 text-[11px] ${it.evNA?"text-gray-700 font-semibold":"text-gray-500"}`}>
+          <input type="checkbox" disabled={locked} checked={!!it.evNA} onChange={e=>onSave({evNA:e.target.checked})}/> Evidence not applicable</label>
         {miss && <span className="text-[11px] font-bold text-red-600">Evidence missing</span>}
         {needRem && <span className="text-[11px] font-bold text-red-600">Remarks required</span>}
       </div>
@@ -1587,9 +1594,9 @@ function ClPartA({month, manpower, locked, save, user}){
       <div className="font-bold text-amber-900 mb-1">2. Filled by (PSIPL)</div>
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-1 text-gray-700">
         <div><span className="text-gray-400">Name:</span> <b>{fb.name||"–"}</b></div><div><span className="text-gray-400">Designation:</span> {fb.designation||"–"}</div>
-        <div><span className="text-gray-400">PSIPL Emp ID:</span> {fb.empId||<span className="text-red-600">not set</span>}</div><div><span className="text-gray-400">Mobile:</span> {fb.mobile||"–"}</div>
+        <div><span className="text-gray-400">Mobile:</span> {fb.mobile||"–"}</div>
         <div className="col-span-2"><span className="text-gray-400">Email:</span> {fb.email||"–"}</div></div>
-      <div className="text-[11px] text-gray-400 mt-1">Taken from the login. Admin can update these details in Master list → Users.</div>
+      <div className="text-[11px] text-gray-400 mt-1">Admin can update these details in the "Pratim & directors" tab.</div>
     </div>
     <div className="bg-white rounded-xl border border-amber-100">
       <div className="px-3 py-2 font-bold text-amber-900 text-sm">3. Manpower deployment (Annexure IA)</div>
@@ -1654,7 +1661,7 @@ function ClReports({month, ym}){
 
 function ClSummary({rows, month, ym, onExport, canReview, onReview, directors}){
   const items=(month&&month.items)||{}, comp=(month&&month.complaints)||{};
-  const s = clStats(rows, items); const subs=toArr(month&&month.submissions); const last=subs.length?subs[subs.length-1]:null; const rv=month&&month.review;
+  const s = clStats(rows, items); const subs=toArr(month&&month.submissions); const last=subs.length?subs[subs.length-1]:null; const revs=toArr(month&&month.reviews).filter(Boolean); const rv=revs.length?revs[revs.length-1]:null;
   const secs={}; rows.forEach(c=>{ (secs[c.section]=secs[c.section]||[]).push(c); });
   const exc = rows.filter(c=>{ const it=items[c.id]||{}; return it.status==="Not done"||it.status==="Partly done"; });
   const pend = rows.filter(c=>!(items[c.id]||{}).status);
@@ -1665,7 +1672,7 @@ function ClSummary({rows, month, ym, onExport, canReview, onReview, directors}){
     <div className="space-y-4">
       <div className={`rounded-xl px-3 py-2 text-xs font-semibold ${last?"bg-emerald-50 text-emerald-800 border border-emerald-200":"bg-amber-50 text-amber-800 border border-amber-200"}`}>
         {last ? "✓ "+last.type+" submission by "+(last.by||"PM")+" on "+last.at+" · form v"+(last.version||"") : "Draft – not yet submitted by the Property Manager"}
-        {rv && <span className="ml-2 text-blue-800">· Reviewed by {rv.name} on {clFmtDate(rv.date)} – {rv.rating}</span>}
+        {rv && <span className="ml-2 text-blue-800">· {revs.length} review{revs.length>1?"s":""} – latest by {rv.name} on {clFmtDate(rv.date)}: {rv.rating}</span>}
       </div>
       <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
         {tile("% Done", s.pct+"%", "bg-emerald-50 border-emerald-200")}
@@ -1681,20 +1688,23 @@ function ClSummary({rows, month, ym, onExport, canReview, onReview, directors}){
         <button onClick={()=>onExport("xlsx")} className="px-4 py-2 rounded-lg text-xs font-semibold border border-emerald-300 text-emerald-800 bg-emerald-50">⬇ Excel</button>
       </div>}
       <div><div className="font-bold text-amber-900 text-sm mb-2">Stored monthly reports</div><ClReports month={month} ym={ym}/></div>
-      {canReview && last && !rv && (
-        <div className="bg-blue-50 rounded-xl border border-blue-200 p-3 space-y-2">
-          <div className="font-bold text-blue-900 text-sm">6. Review by CCPT (Director / Management Committee)</div>
+      {revs.length>0 && <div className="bg-blue-50 rounded-xl border border-blue-200 p-3 text-xs space-y-2">
+        <div className="font-bold text-blue-900 text-sm">Director reviews ({revs.length})</div>
+        {revs.slice().reverse().map((x,k)=>(<div key={k} className="border-t border-blue-100 pt-1.5">
+          <b className={x.rating==="Satisfactory"?"text-emerald-700":x.rating==="Unsatisfactory"?"text-red-700":"text-amber-700"}>{x.rating}</b> · {x.name} · {clFmtDate(x.date)} <span className="text-gray-500">(on {x.onSub||"submission"})</span>
+          <div className="text-gray-700 mt-0.5">{x.remarks||"—"}</div></div>))}
+      </div>}
+      {canReview && last && (
+        <div className="bg-white rounded-xl border border-blue-200 p-3 space-y-2">
+          <div className="font-bold text-blue-900 text-sm">{revs.length?"Add a review":"6. Review by CCPT (Director / Management Committee)"}</div>
+          <select value={rf.name} onChange={e=>setRf(p=>({...p,name:e.target.value}))} className={INP}>
+            <option value="">– Select director –</option>{toArr(directors).map(x=><option key={x} value={x}>{x}</option>)}</select>
           <div className="flex flex-wrap gap-2">{CL_RATINGS.map(r=>(
             <button key={r} onClick={()=>setRf(p=>({...p,rating:r}))} className={`px-3 py-1.5 rounded-lg text-xs font-semibold border ${rf.rating===r?(r==="Satisfactory"?"bg-emerald-600 text-white border-emerald-600":r==="Unsatisfactory"?"bg-red-600 text-white border-red-600":"bg-amber-600 text-white border-amber-600"):"bg-white border-blue-200 text-gray-700"}`}>{r}</button>))}</div>
           <textarea rows={3} value={rf.remarks} onChange={e=>setRf(p=>({...p,remarks:e.target.value}))} placeholder="Review remarks" className={INP}/>
-          <div className="grid grid-cols-2 gap-2">
-            <input value={rf.name} onChange={e=>setRf(p=>({...p,name:e.target.value}))} placeholder="Reviewed by (name)" list="cl-dirs" className={INP}/>
-            <input type="date" value={rf.date} onChange={e=>setRf(p=>({...p,date:e.target.value}))} className={INP}/>
-          </div>
-          <datalist id="cl-dirs">{toArr(directors).map(x=><option key={x} value={x}/>)}</datalist>
-          <button onClick={()=>{ if(!rf.rating||!rf.name.trim()){ alert("Select a rating and enter the reviewer's name"); return; } onReview(rf); }} className="btn-gold w-full py-2.5 rounded-xl text-sm">Save review & generate final PDF</button>
+          <input type="date" value={rf.date} onChange={e=>setRf(p=>({...p,date:e.target.value}))} className={INP}/>
+          <button onClick={()=>{ if(!rf.name||!rf.rating){ alert("Select the director and a rating"); return; } onReview(rf); setRf({rating:"",remarks:"",name:"",date:clToday()}); }} className="btn-gold w-full py-2.5 rounded-xl text-sm">Save review & generate PDF</button>
         </div>)}
-      {rv && <div className="bg-blue-50 rounded-xl border border-blue-200 p-3 text-xs"><b className="text-blue-900">Review:</b> {rv.rating} · {rv.name} · {clFmtDate(rv.date)}<div className="text-gray-700 mt-1">{rv.remarks||"—"}</div></div>}
       <div className="bg-white rounded-xl border border-amber-100 overflow-x-auto">
         <table className="w-full text-xs"><thead><tr className="bg-amber-900 text-white">
           {["Section","Due","Done","Partly","Not done","Pending","Not due/NA","% Done"].map(h=><th key={h} className="px-2 py-1.5 text-left">{h}</th>)}</tr></thead>
@@ -1762,17 +1772,11 @@ function ClCheckEditor({c, onSave, onClose}){
 }
 
 function ClAdminSettings({settings, notify, bump}){
-  const users = settings.users||{};
-  const [u, setU] = useState(null);
-  const [bod, setBod] = useState(settings.bodPin||CL_DEFAULT_PINS.bod);
-  const [dirs, setDirs] = useState(toArr(settings.directors).join(", "));
+  const [pm, setPm] = useState({...CL_DEFAULT_PM, ...(settings.pm||{})});
+  const [dirs, setDirs] = useState((toArr(settings.directors).length?toArr(settings.directors):CL_DEFAULT_DIRECTORS).join("\n"));
   const [mp, setMp] = useState(null);
   const manpower = toArr(settings.manpower).length ? toArr(settings.manpower) : CL_DEFAULT_MANPOWER;
   const form = settings.form||CL_DEFAULT_FORM;
-  const saveUser = () => { if(!u.name||!u.pin||String(u.pin).length<4){ notify("Name and a 4+ digit PIN are required","error"); return; }
-    const clash = Object.keys(users).some(k=>k!==u.id && String(users[k].pin)===String(u.pin)); if(clash||String(u.pin)===String(bod)){ notify("PIN already in use","error"); return; }
-    const id=u.id||("u"+Date.now().toString(36)); const rec={...u}; delete rec.id;
-    DB.ref(CL_PATH+"/settings/users/"+id).update(rec).then(()=>{ notify("User saved","success"); setU(null); }); };
   return (<div className="space-y-3 text-xs">
     <div className="bg-white rounded-xl border border-amber-100 p-3">
       <div className="font-bold text-amber-900 mb-1">Form</div>
@@ -1781,28 +1785,16 @@ function ClAdminSettings({settings, notify, bump}){
         {toArr(settings.formHistory).slice().reverse().map((h,i)=><div key={i} className="text-gray-600 border-t border-amber-50 py-0.5">v{h.version} · {clFmtDate(h.date)} · {h.change}</div>)}</details>}
     </div>
     <div className="bg-white rounded-xl border border-amber-100 p-3">
-      <div className="flex items-center mb-2"><span className="font-bold text-amber-900">Users who fill the checklist (#checklist)</span><div className="flex-1"/><button onClick={()=>setU({name:"",designation:"",empId:"",mobile:"",email:"",pin:"",active:true})} className="px-2 py-1 rounded border border-amber-300 text-amber-800 font-semibold">+ Add user</button></div>
-      {Object.keys(users).map(k=>{ const x=users[k]; return (
-        <div key={k} className={`flex items-center gap-2 border-t border-amber-50 py-1.5 ${x.active===false?"opacity-50":""}`}>
-          <div className="flex-1"><b>{x.name}</b> · {x.designation||"–"} · Emp ID {x.empId||<span className="text-red-600">not set</span>} · {x.mobile||"–"} · {x.email||"–"} · PIN {x.pin}</div>
-          <button onClick={()=>setU({...x,id:k})} className="px-2 py-1 rounded border border-amber-200 text-amber-800">Edit</button></div>); })}
-      {u && <div className="mt-2 p-2 rounded-lg bg-amber-50 grid grid-cols-2 sm:grid-cols-3 gap-2">
-        {[["name","Name"],["designation","Designation"],["empId","PSIPL Employee ID"],["mobile","Mobile"],["email","Email"],["pin","PIN"]].map(([k,l])=>(
-          <label key={k}>{l}<input className={INP+" !py-1.5"} value={u[k]||""} onChange={e=>setU(p=>({...p,[k]:e.target.value.trimStart()}))}/></label>))}
-        <label>Status<select className={INP+" !py-1.5"} value={u.active===false?"no":"yes"} onChange={e=>setU(p=>({...p,active:e.target.value==="yes"}))}><option value="yes">Active</option><option value="no">Inactive</option></select></label>
-        <div className="col-span-2 sm:col-span-3 flex gap-2"><button onClick={saveUser} className="btn-gold px-4 py-2 rounded-lg">Save user</button><button onClick={()=>setU(null)} className="px-3 py-2 rounded-lg border">Cancel</button></div>
-      </div>}
+      <div className="font-bold text-amber-900 mb-2">Filled by – PSIPL (shown on the form)</div>
+      <div className="grid grid-cols-2 gap-2">{[["name","Name"],["designation","Designation"],["mobile","Mobile"],["email","Email"]].map(([k,l])=>(
+        <label key={k}>{l}<input className={INP+" !py-1.5"} value={pm[k]||""} onChange={e=>setPm(p=>({...p,[k]:e.target.value}))}/></label>))}</div>
+      <button onClick={()=>DB.ref(CL_PATH+"/settings/pm").set(pm).then(()=>notify("Saved","success"))} className="mt-2 px-3 py-2 rounded-lg border border-amber-300 text-amber-800 font-semibold">Save</button>
     </div>
-    <div className="bg-white rounded-xl border border-amber-100 p-3 space-y-2">
-      <div className="font-bold text-amber-900">Directors' access (#psipl)</div>
-      <div className="flex flex-wrap gap-2 items-end">
-        <label>Directors' PIN<input className={INP+" !py-1.5 !w-28"} value={bod} onChange={e=>setBod(e.target.value.trim())}/></label>
-        <label className="flex-1 min-w-[220px]">Director names (for the review "Reviewed by" list, comma-separated)<input className={INP+" !py-1.5"} value={dirs} onChange={e=>setDirs(e.target.value)}/></label>
-        <button onClick={()=>{ if(bod.length<4){ notify("PIN needs at least 4 digits","error"); return; }
-          if(Object.keys(users).some(k=>String(users[k].pin)===bod)){ notify("PIN already used by a PM user","error"); return; }
-          DB.ref(CL_PATH+"/settings").update({bodPin:bod, directors:dirs.split(",").map(x=>x.trim()).filter(Boolean)}).then(()=>notify("Saved","success")); }} className="px-3 py-2 rounded-lg border border-amber-300 text-amber-800 font-semibold">Save</button>
-      </div>
-      <div className="text-gray-500">Links: <b>residencyccpt.netlify.app/#checklist</b> (PM) · <b>residencyccpt.netlify.app/#psipl</b> (Directors)</div>
+    <div className="bg-white rounded-xl border border-amber-100 p-3">
+      <div className="font-bold text-amber-900 mb-1">Directors (review drop-down) – one per line</div>
+      <textarea rows={8} className={INP} value={dirs} onChange={e=>setDirs(e.target.value)}/>
+      <button onClick={()=>{ const list=dirs.split("\n").map(x=>x.trim()).filter(Boolean); DB.ref(CL_PATH+"/settings").update({directors:list}).then(()=>notify(list.length+" directors saved","success")); }} className="mt-2 px-3 py-2 rounded-lg border border-amber-300 text-amber-800 font-semibold">Save directors</button>
+      <div className="text-gray-500 mt-2">Links: <b>residencyccpt.netlify.app/#checklist</b> (Pratim) · <b>residencyccpt.netlify.app/#psipl</b> (Directors)</div>
     </div>
     <div className="bg-white rounded-xl border border-amber-100 p-3">
       <div className="flex items-center mb-1"><span className="font-bold text-amber-900">Manpower positions (Annexure IA)</span><div className="flex-1"/>
@@ -1818,7 +1810,7 @@ function ClAdminSettings({settings, notify, bump}){
   </div>);
 }
 
-function ChecklistModule({mode, notify, onExit, user}){
+function ChecklistModule({mode, notify}){
   const isAdmin = mode==="admin", isPm = mode==="pm", isBod = mode==="bod";
   const [data, setData]   = useState(null);
   const [ym, setYm]       = useState(clMonths()[0]);
@@ -1829,7 +1821,6 @@ function ChecklistModule({mode, notify, onExit, user}){
   const [showInactive, setShowInactive] = useState(false);
   const [showErr, setShowErr] = useState(false);
   const [declared, setDeclared] = useState(false);
-  const [actAs, setActAs] = useState("");
   const [working, setWorking] = useState(false);
 
   useEffect(()=>{
@@ -1844,8 +1835,8 @@ function ChecklistModule({mode, notify, onExit, user}){
     const st=data.settings||{};
     if(!st.form){ DB.ref(CL_PATH+"/settings").transaction(cur=>{ cur=cur||{}; if(cur.form) return; cur.form=CL_DEFAULT_FORM;
       cur.formHistory=[{version:CL_DEFAULT_FORM.version, date:CL_DEFAULT_FORM.date, change:"Initial issue – 61 checks in 8 sections, based on agreement copy dated 23.12.2026"}];
-      if(!cur.users) cur.users = {u1:{...CL_DEFAULT_USERS.u1, pin:cur.pmPin||CL_DEFAULT_USERS.u1.pin}};
-      if(!cur.manpower) cur.manpower=CL_DEFAULT_MANPOWER; if(!cur.bodPin) cur.bodPin=CL_DEFAULT_PINS.bod; return cur; }).catch(console.error); }
+      if(!cur.pm) cur.pm=CL_DEFAULT_PM; if(!cur.directors) cur.directors=CL_DEFAULT_DIRECTORS;
+      if(!cur.manpower) cur.manpower=CL_DEFAULT_MANPOWER; return cur; }).catch(console.error); }
   },[data]);
   useEffect(()=>{ setDeclared(false); setShowErr(false); },[ym]);
 
@@ -1853,21 +1844,19 @@ function ChecklistModule({mode, notify, onExit, user}){
   const settings = data.settings||{};
   const form = settings.form||CL_DEFAULT_FORM;
   const manpowerMaster = toArr(settings.manpower).length ? toArr(settings.manpower) : CL_DEFAULT_MANPOWER;
-  const users = settings.users||{};
   const checks = Object.keys(data.checks||{}).map(k=>({...data.checks[k], id:k}));
   const months = data.months||{};
   const month = months[ym] || null;
   const items = (month && month.items) || {};
   const manpower = (month && toArr(month.manpowerSnap).length) ? toArr(month.manpowerSnap) : manpowerMaster;
   const submitted = month && month.status==="submitted";
-  const reviewed = !!(month && month.review);
+  const revs = toArr(month && month.reviews).filter(Boolean); const reviewed = revs.length>0;
   const locked = isBod || (isPm && submitted);
   const rows = clMonthRows(checks, month, ym);
   const s = clStats(rows, items);
   const mPath = CL_PATH+"/months/"+ym;
-  const actUserId = isPm ? (user&&user.id) : (actAs || Object.keys(users).find(k=>users[k].active!==false) || "");
-  const actUser = actUserId && users[actUserId] ? {...users[actUserId], id:actUserId} : (user||null);
-  const who = isAdmin?"Admin":isPm?((user&&user.name)||"PM"):"Director";
+  const actUser = {...CL_DEFAULT_PM, ...(settings.pm||{})};
+  const who = isAdmin?"Admin":isPm?actUser.name:"Director";
 
   const ensureMonth = () => { if(!month) DB.ref(mPath).update({status:"open", createdAt:tsNow()}).catch(()=>{}); };
   const save = (sub, patch) => { if(locked) return; ensureMonth();
@@ -1907,7 +1896,6 @@ function ChecklistModule({mode, notify, onExit, user}){
     const compBad = CL_PRI.filter(([p])=>!clCompOk(clComp(month&&month.complaints,p)));
     if(remMiss.length){ setShowErr(true); setView("b"); notify("Remarks required for Partly / Not done: "+remMiss.map(c=>c.sr).join(", "),"error"); return; }
     if(compBad.length){ setView("a"); notify("Complaints table doesn't add up for "+compBad.map(x=>x[0]).join(", "),"error"); return; }
-    if(!actUser){ notify("No user set up to fill the checklist – add one in Master list → Users","error"); return; }
     if(!declared){ notify("Tick the declaration before submitting","error"); return; }
     let msg = "Submit "+clYmLong(ym)+" checklist?\n\nAfter submitting it is locked; only admin can reopen.";
     if(pend.length) msg += "\n\n⚠ "+pend.length+" check(s) have no status: "+pend.map(c=>c.sr).join(", ");
@@ -1917,10 +1905,10 @@ function ChecklistModule({mode, notify, onExit, user}){
     try{
       const subs = toArr(month&&month.submissions); const type = subs.length ? "Revised" : "Original"; const at=tsNow();
       const snapshot = rows.map(c=>({id:c.id, sr:c.sr, section:c.section, activity:c.activity, freq:c.freq, rule:c.rule, months:toArr(c.months), once:c.once||"", ref:c.ref||"", evidence:c.evidence||""}));
-      const fb = {name:actUser.name||"", designation:actUser.designation||"", empId:actUser.empId||"", mobile:actUser.mobile||"", email:actUser.email||"", userId:actUser.id||"", declared:true};
+      const fb = {name:actUser.name||"", designation:actUser.designation||"", mobile:actUser.mobile||"", email:actUser.email||"", declared:true, by:who};
       const sub = {n:subs.length+1, type, at, by:fb.name, version:form.version};
       const patch = {status:"submitted", submittedAt:at, submittedBy:fb.name, snapshot, manpowerSnap:manpower, filledBy:fb, formVersion:form.version, formDate:form.date,
-        submissions:subs.concat([sub]), review:null};
+        submissions:subs.concat([sub])};
       await DB.ref(mPath).update(patch);
       const fresh = (await DB.ref(mPath).once("value")).val();
       const p = await storePdf(fresh, "sub", type==="Original"?"Submitted (Original)":"Submitted (Revised "+(subs.length)+")");
@@ -1930,17 +1918,19 @@ function ChecklistModule({mode, notify, onExit, user}){
     setWorking(false);
   };
   const reopen = () => {
-    if(!window.confirm("Reopen "+clYmLong(ym)+" for the Property Manager to edit?"+(reviewed?"\n\nThe director review will be cleared; stored PDFs are kept.":""))) return;
-    DB.ref(mPath).update({status:"open", reopenedAt:tsNow(), snapshot:null, review:null})
+    if(!window.confirm("Reopen "+clYmLong(ym)+" for the Property Manager to edit?"+(reviewed?"\n\nEarlier reviews and stored PDFs are kept; directors can add a fresh review after the revised submission.":""))) return;
+    DB.ref(mPath).update({status:"open", reopenedAt:tsNow(), snapshot:null})
       .then(()=>{ DB.ref(mPath+"/log").push({action:"reopened", by:who, at:tsNow()}); notify("Month reopened","success"); });
   };
   const saveReview = async rf => {
     setWorking(true);
     try{
-      const at=tsNow(); await DB.ref(mPath).update({review:{rating:rf.rating, remarks:rf.remarks||"", name:rf.name.trim(), date:rf.date||clToday(), at}});
+      const at=tsNow(); const subs=toArr(month&&month.submissions); const last=subs[subs.length-1]||{};
+      const onSub=(last.type||"Original")+(last.type==="Revised"?" "+(subs.length-1):"");
+      const list=revs.concat([{rating:rf.rating, remarks:rf.remarks||"", name:rf.name, date:rf.date||clToday(), at, onSub}]);
+      await DB.ref(mPath).update({reviews:list});
       const fresh=(await DB.ref(mPath).once("value")).val();
-      const subs=toArr(fresh.submissions); const last=subs[subs.length-1]||{};
-      await storePdf(fresh, "rev", "Reviewed ("+(last.type||"Original")+(last.type==="Revised"?" "+(subs.length-1):"")+")");
+      await storePdf(fresh, "rev", "Review "+list.length+" – "+rf.name.replace(/\s*\(.*\)$/,"")+" ("+onSub+")");
       DB.ref(mPath+"/log").push({action:"reviewed "+rf.rating, by:rf.name, at});
       notify("Review saved – final PDF stored","success");
     }catch(e){ notify("Review failed: "+e.message,"error"); }
@@ -1969,7 +1959,7 @@ function ChecklistModule({mode, notify, onExit, user}){
   rows.forEach(c=>{ if(!bySec[c.section]){ bySec[c.section]=[]; secs.push(c.section); } bySec[c.section].push(c); });
   const unscheduled = checks.filter(c=>c.active!==false && clUnsched(c));
   const tabs = isBod ? [["summary","Summary & review"],["b","All checks"],["a","Manpower & complaints"]]
-    : isAdmin ? [["a","Part A"],["b","Part B – Checks"],["c","Part C – Submit"],["summary","Directors' view"],["master","Master list"],["settings","Users & form"]]
+    : isAdmin ? [["a","Part A"],["b","Part B – Checks"],["c","Part C – Submit"],["summary","Directors' view"],["master","Master list"],["settings","Pratim & directors"]]
     : [["a","Part A"],["b","Part B – Checks"],["c","Part C – Submit"],["summary","Summary & reports"]];
   const subs = toArr(month&&month.submissions);
 
@@ -1977,13 +1967,11 @@ function ChecklistModule({mode, notify, onExit, user}){
     <div className="max-w-4xl mx-auto px-3 sm:px-4 py-4">
       <div className="flex flex-wrap items-center gap-2 mb-3">
         <select value={ym} onChange={e=>setYm(e.target.value)} className="px-3 py-2 rounded-lg border border-amber-300 text-sm font-bold text-amber-900 bg-white">
-          {clMonths().map(m=><option key={m} value={m}>{clYmLabel(m)}{months[m]&&months[m].review?" ✓✓":months[m]&&months[m].status==="submitted"?" ✓":""}</option>)}
+          {clMonths().map(m=><option key={m} value={m}>{clYmLabel(m)}{months[m]&&toArr(months[m].reviews).length?" ✓✓":months[m]&&months[m].status==="submitted"?" ✓":""}</option>)}
         </select>
-        <span className={`text-xs font-bold px-2 py-1 rounded-full border ${reviewed?"bg-blue-50 text-blue-800 border-blue-300":submitted?"bg-emerald-50 text-emerald-800 border-emerald-300":"bg-amber-50 text-amber-800 border-amber-300"}`}>{reviewed?"Reviewed":submitted?(subs.length>1?"Submitted (Revised)":"Submitted"):(subs.length?"Reopened":"Open")}</span>
+        <span className={`text-xs font-bold px-2 py-1 rounded-full border ${reviewed?"bg-blue-50 text-blue-800 border-blue-300":submitted?"bg-emerald-50 text-emerald-800 border-emerald-300":"bg-amber-50 text-amber-800 border-amber-300"}`}>{reviewed?"Reviewed ("+revs.length+")":submitted?(subs.length>1?"Submitted (Revised)":"Submitted"):(subs.length?"Reopened":"Open")}</span>
         <span className="text-xs text-gray-500">{s.due} checks · {s.pct}% done · form v{(month&&month.formVersion)||form.version}</span>
         <div className="flex-1"/>
-        {isPm && user && <span className="text-xs text-gray-500">{user.name}</span>}
-        {onExit && <button onClick={onExit} className="text-xs text-gray-500 underline">Log out</button>}
       </div>
       <div className="flex gap-1 mb-4 border-b border-amber-100 overflow-x-auto">
         {tabs.map(([k,l])=><button key={k} onClick={()=>setView(k)} className={`px-3 py-2 text-sm font-semibold border-b-2 whitespace-nowrap ${view===k?"border-amber-600 text-amber-800":"border-transparent text-gray-400"}`}>{l}</button>)}
@@ -2021,9 +2009,7 @@ function ChecklistModule({mode, notify, onExit, user}){
             <div className={s.missingEv?"text-red-700 font-bold":""}>Evidence missing: {s.missingEv}</div>
             <div>% Done: <b>{s.pct}%</b></div>
           </div>
-          {isAdmin && !submitted && <label className="block">Filled by (PSIPL user)<select className={INP+" !py-1.5"} value={actUserId} onChange={e=>setActAs(e.target.value)}>
-            {Object.keys(users).map(k=><option key={k} value={k}>{users[k].name} – {users[k].designation||""}</option>)}</select></label>}
-          {actUser && <div className="text-gray-600">Filled by: <b>{actUser.name}</b>, {actUser.designation||"–"} · Emp ID {actUser.empId||"–"} · {actUser.mobile||"–"} · {actUser.email||"–"}</div>}
+          <div className="text-gray-600">Filled by: <b>{actUser.name}</b>, {actUser.designation||"–"} · {actUser.mobile||"–"} · {actUser.email||"–"}</div>
           {!submitted && !locked && <label className="flex items-start gap-2 bg-amber-50 border border-amber-200 rounded-lg p-2 cursor-pointer">
             <input type="checkbox" checked={declared} onChange={e=>setDeclared(e.target.checked)} className="mt-0.5"/>
             <span>I confirm the above information is correct and supported by site records.</span></label>}
@@ -2057,30 +2043,12 @@ function ChecklistModule({mode, notify, onExit, user}){
   );
 }
 
-/* PIN gate for the PM (per-user PIN) and directors' links; also opens evidence links from the PDF (#ev=<id>) */
+/* open links: #checklist (Pratim), #psipl (directors), #ev=<id> (evidence file from the PDF) */
 function ChecklistGate({mode, notify, evId}){
-  const key = "ccpt_cl_"+mode;
-  const [ok, setOk] = useState(()=>{ try{ return localStorage.getItem(key)||""; }catch(e){ return ""; } });
-  const [pin, setPin] = useState(""); const [err, setErr] = useState(false); const [set, setSet] = useState(null);
   const [evMsg, setEvMsg] = useState("");
-  useEffect(()=>{ const r=DB.ref(CL_PATH+"/settings"); const h=r.on("value",s=>setSet(s.val()||{})); return ()=>r.off("value",h); },[]);
-  const users = (set && set.users) || (set ? {u1:{...CL_DEFAULT_USERS.u1, pin:set.pmPin||CL_DEFAULT_USERS.u1.pin}} : {});
-  const bodPin = set ? (set.bodPin||CL_DEFAULT_PINS.bod) : null;
-  const findPm = p => Object.keys(users).find(k=>users[k].active!==false && String(users[k].pin)===p);
-  const login = () => {
-    if(!set) return;
-    let tok="";
-    if(mode==="pm"){ const k=findPm(pin); if(k) tok=k; }
-    else if(mode==="bod"){ if(pin===bodPin) tok="1"; }
-    else if(mode==="ev"){ if(pin===bodPin||pin===ADMIN_PASSWORD||findPm(pin)) tok="1"; }
-    if(tok){ setOk(tok); try{ localStorage.setItem(key,tok); }catch(e){} } else setErr(true);
-  };
-  const logout = () => { setOk(""); try{ localStorage.removeItem(key); }catch(e){} };
-  const pmUser = mode==="pm" && ok && users[ok] && users[ok].active!==false ? {...users[ok], id:ok} : null;
-  const authed = mode==="pm" ? !!pmUser : !!ok;
-  useEffect(()=>{ if(mode!=="ev" || !authed || !evId) return;
+  useEffect(()=>{ if(mode!=="ev" || !evId) return;
     DB.ref(CL_PATH+"/files/"+evId).once("value").then(s=>{ const f=s.val(); if(!f||!f.data){ setEvMsg("File not found"); return; }
-      setEvMsg("ok:"+URL.createObjectURL(clDataToBlob(f.data,f.type))+"|"+(f.type||"")+"|"+(f.name||"")); }).catch(e=>setEvMsg("Could not load: "+e.message)); },[authed, evId]);
+      setEvMsg("ok:"+URL.createObjectURL(clDataToBlob(f.data,f.type))+"|"+(f.type||"")+"|"+(f.name||"")); }).catch(e=>setEvMsg("Could not load: "+e.message)); },[evId]);
   const title = mode==="bod" ? " – Directors" : mode==="ev" ? " – Evidence" : "";
   return (
     <div className="min-h-screen" style={{background:"var(--cream)"}}>
@@ -2088,16 +2056,7 @@ function ChecklistGate({mode, notify, evId}){
         <span className="playfair text-white font-semibold">✅ PSIPL Monthly Checklist{title}</span>
         <span className="text-amber-300/70 text-[11px]">The Residency · CCPT</span>
       </div>
-      {!authed ? (
-        <div className="max-w-sm mx-auto px-4 py-12"><div className="bg-white rounded-2xl border border-amber-100 shadow-sm p-6">
-          <h2 className="playfair text-xl font-bold text-amber-900 mb-1 text-center">Enter PIN</h2>
-          {mode==="ev" && <p className="text-xs text-gray-500 text-center mb-3">Directors' PIN or Property Manager PIN</p>}
-          <input type="password" inputMode="numeric" value={pin} autoFocus onChange={e=>{setPin(e.target.value);setErr(false);}}
-            onKeyDown={e=>e.key==="Enter"&&login()} className={INP+" text-center text-lg tracking-widest"} placeholder="••••"/>
-          {err && <p className="text-red-600 text-xs font-semibold mt-2 text-center">Incorrect PIN</p>}
-          <button onClick={login} disabled={!set} className="btn-gold w-full py-3 rounded-xl text-sm mt-4">{set?(mode==="ev"?"Open file →":"Open checklist →"):"Loading…"}</button>
-        </div></div>
-      ) : mode==="ev" ? (
+      {mode==="ev" ? (
         <div className="max-w-4xl mx-auto p-4">
           {!evMsg && <div className="text-center text-amber-700 py-10">Loading file…</div>}
           {evMsg && !evMsg.startsWith("ok:") && <div className="text-center text-red-600 py-10">{evMsg}</div>}
@@ -2106,7 +2065,7 @@ function ChecklistGate({mode, notify, evId}){
             {/^image\//.test(t) ? <img src={u} alt={n} className="w-full rounded-xl border"/> : <iframe src={u} title={n} className="w-full rounded-xl border" style={{height:"80vh"}}/>}
           </div>); })()}
         </div>
-      ) : <ChecklistModule mode={mode} notify={notify} onExit={logout} user={pmUser}/>}
+      ) : <ChecklistModule mode={mode} notify={notify}/>}
     </div>);
 }
 
@@ -3953,7 +3912,7 @@ function App() {
         </div>
 
         {/* ══════════ PSIPL CHECKLIST TAB ══════════ */}
-        {adminTab==="psipl" && <ChecklistModule mode="admin" notify={notify} onExit={null}/>}
+        {adminTab==="psipl" && <ChecklistModule mode="admin" notify={notify}/>}
 
         {/* ══════════ REPORTS TAB ══════════ */}
         <div className="max-w-7xl mx-auto px-4 py-7" style={{display: adminTab==="reports"?"block":"none"}}>
