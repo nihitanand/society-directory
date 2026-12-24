@@ -60,7 +60,7 @@ const DB = firebase.database();
 const DB_PATH = "society/contacts/v1";
 const DUES_PATH = "society/dues/v1";
 const ADMIN_PASSWORD = "ccpt@123";
-const APP_VERSION = "v3.5";
+const APP_VERSION = "v3.6";
 
 const { useState, useEffect } = React;
 
@@ -1233,6 +1233,501 @@ function StatusPage({duesRows, calls, ageMap, osAsOn, ledgerAsOf}){
 }
 
 
+/* ══════════════════════════════════════════════════════════════
+   PSIPL MONTHLY CHECKLIST — PM fills (#checklist), directors view (#psipl), admin manages
+══════════════════════════════════════════════════════════════ */
+const CL_PATH = (typeof window!=="undefined" && window.__CL_PATH) || "society/checklist/v1";
+const CL_START = "2026-12";
+const CL_DEFAULT_PINS = {pm:"2412", bod:"1912"};
+const CL_STATUSES = ["Done","Partly done","Not done","Not due","NA"];
+const CL_ST_TONE = {"Done":"bg-emerald-100 text-emerald-800 border-emerald-300","Partly done":"bg-amber-100 text-amber-800 border-amber-300",
+  "Not done":"bg-red-100 text-red-800 border-red-300","Not due":"bg-gray-100 text-gray-600 border-gray-300","NA":"bg-gray-100 text-gray-600 border-gray-300"};
+const CL_RULES = [["every","Every month"],["quarterly","Quarterly (Mar, Jun, Sep, Dec)"],["months","Selected months (admin sets)"],["once","One-time (one month)"]];
+const CL_MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const CL_MASTER = [{"id":"c01","sr":1,"section":"A. Manpower & attendance","activity":"Deployment vs sanctioned headcount (31) – role-wise","freq":"Monthly","dueText":"Every month","rule":"every","months":[],"once":"","ref":"Clause 3(a)-(d), Annexure IA","evidence":"Position-wise statement: sanctioned / deployed / man-days","active":true},{"id":"c02","sr":2,"section":"A. Manpower & attendance","activity":"Absences and relievers provided; vacancies deducted at monthly rate ÷ 26","freq":"Monthly","dueText":"Every month","rule":"every","months":[],"once":"","ref":"Clause 3(b)","evidence":"Attendance sheets (PSIPL, S&IB, Martinet)","active":true},{"id":"c03","sr":3,"section":"A. Manpower & attendance","activity":"Extra duty days shown separately with reason","freq":"Monthly","dueText":"Every month","rule":"every","months":[],"once":"","ref":"Clause 3(c)","evidence":"Extra-duty statement","active":true},{"id":"c04","sr":4,"section":"A. Manpower & attendance","activity":"Gardeners: separate attendance for PSIPL staff (notice period) and Haryali","freq":"Monthly","dueText":"Every month (from Dec-26)","rule":"every","months":[],"once":"","ref":"Mail of 19.12.2026","evidence":"Both attendance sheets","active":true},{"id":"c05","sr":5,"section":"A. Manpower & attendance","activity":"Staff induction / site training done (layout, fire exits, evacuation)","freq":"Monthly","dueText":"Every month (new joiners)","rule":"every","months":[],"once":"","ref":"Annexure II – training","evidence":"Training record","active":true},{"id":"c06","sr":6,"section":"B. Housekeeping","activity":"Tower reception, lobbies, stairways, lifts, refuge areas – daily cleaning to standard","freq":"Daily (monthly summary)","dueText":"Every month","rule":"every","months":[],"once":"","ref":"Annexure II – HK performance standards","evidence":"Daily HK checklist summary + photos","active":true},{"id":"c07","sr":7,"section":"B. Housekeeping","activity":"Car park and external pathways – free of litter, oil stains, water","freq":"Daily (monthly summary)","dueText":"Every month","rule":"every","months":[],"once":"","ref":"Annexure II – HK performance standards","evidence":"Checklist summary + photos","active":true},{"id":"c08","sr":8,"section":"B. Housekeeping","activity":"Common toilets – clean, no soap build-up or stains","freq":"Daily (monthly summary)","dueText":"Every month","rule":"every","months":[],"once":"","ref":"Annexure II – HK performance standards","evidence":"Checklist summary","active":true},{"id":"c09","sr":9,"section":"B. Housekeeping","activity":"High areas – dust and cobweb removal","freq":"Monthly","dueText":"Every month","rule":"every","months":[],"once":"","ref":"Annexure II – HK performance standards","evidence":"Photos","active":true},{"id":"c10","sr":10,"section":"B. Housekeeping","activity":"Waste management – collection and disposal","freq":"Daily (monthly summary)","dueText":"Every month","rule":"every","months":[],"once":"","ref":"Annexure II – Soft services","evidence":"Log summary","active":true},{"id":"c11","sr":11,"section":"B. Housekeeping","activity":"Pest-free premises (pest control as scheduled)","freq":"As scheduled","dueText":"To be fixed by PSIPL","rule":"months","months":[],"once":"","ref":"Annexure II – Soft services","evidence":"Service report","active":true},{"id":"c12","sr":12,"section":"B. Housekeeping","activity":"HK consumables used – at actuals, with bills","freq":"Monthly","dueText":"Every month","rule":"every","months":[],"once":"","ref":"Annexure IA item 13","evidence":"Bills + consumption statement","active":true},{"id":"c13","sr":13,"section":"C. Security","activity":"Guards deployed per shift (11 guards + 2 lady guards), posts manned 24 hrs","freq":"Daily (monthly summary)","dueText":"Every month","rule":"every","months":[],"once":"","ref":"Annexure 2 – Security, 4.1","evidence":"Duty roster summary","active":true},{"id":"c14","sr":14,"section":"C. Security","activity":"Visitor, vehicle, vendor and goods movement registers maintained","freq":"Daily (monthly summary)","dueText":"Every month","rule":"every","months":[],"once":"","ref":"Annexure 2 – Security, 1.1-1.14, 2.10","evidence":"Register check (sample pages)","active":true},{"id":"c15","sr":15,"section":"C. Security","activity":"Incident register – incidents reported and action taken","freq":"Monthly","dueText":"Every month","rule":"every","months":[],"once":"","ref":"Annexure 2 – Security, 4.5, 4.9","evidence":"Incident list with action taken","active":true},{"id":"c16","sr":16,"section":"C. Security","activity":"Fire exits clear of debris; fire signage in place","freq":"Monthly","dueText":"Every month","rule":"every","months":[],"once":"","ref":"Annexure 2 – Security, 3.11-3.12","evidence":"Checklist + photos","active":true},{"id":"c17","sr":17,"section":"C. Security","activity":"Surprise checks carried out","freq":"Monthly","dueText":"Every month","rule":"every","months":[],"once":"","ref":"Annexure 2 – Security, 3.9","evidence":"Surprise-check log","active":true},{"id":"c18","sr":18,"section":"C. Security","activity":"Emergency numbers displayed at security desk","freq":"Monthly","dueText":"Every month","rule":"every","months":[],"once":"","ref":"Annexure 2 – Security, 4.7","evidence":"Photo","active":true},{"id":"c19","sr":19,"section":"C. Security","activity":"Maintenance deficiencies / site defects reported by guards","freq":"Monthly","dueText":"Every month","rule":"every","months":[],"once":"","ref":"Annexure 2 – Misc. reporting","evidence":"Defect list","active":true},{"id":"c20","sr":20,"section":"D. Engineering – PPM","activity":"DG set (criticality A)","freq":"Weekly","dueText":"Every month (4–5 checks)","rule":"every","months":[],"once":"","ref":"Annexure 3, 3.3 PPM frequency","evidence":"PPM checklist / service report","active":true},{"id":"c21","sr":21,"section":"D. Engineering – PPM","activity":"Split A/C (criticality B)","freq":"Monthly","dueText":"Every month","rule":"every","months":[],"once":"","ref":"Annexure 3, 3.3 PPM frequency","evidence":"PPM checklist / service report","active":true},{"id":"c22","sr":22,"section":"D. Engineering – PPM","activity":"Main LT panel (criticality A)","freq":"Monthly","dueText":"Every month","rule":"every","months":[],"once":"","ref":"Annexure 3, 3.3 PPM frequency","evidence":"PPM checklist / service report","active":true},{"id":"c23","sr":23,"section":"D. Engineering – PPM","activity":"Floor DB (criticality C)","freq":"Monthly","dueText":"Every month","rule":"every","months":[],"once":"","ref":"Annexure 3, 3.3 PPM frequency","evidence":"PPM checklist / service report","active":true},{"id":"c24","sr":24,"section":"D. Engineering – PPM","activity":"Sump pumps (criticality B)","freq":"Monthly","dueText":"Every month","rule":"every","months":[],"once":"","ref":"Annexure 3, 3.3 PPM frequency","evidence":"PPM checklist / service report","active":true},{"id":"c25","sr":25,"section":"D. Engineering – PPM","activity":"Drains & gutters cleaning (criticality B)","freq":"Monthly","dueText":"Every month","rule":"every","months":[],"once":"","ref":"Annexure 3, 3.3 PPM frequency","evidence":"PPM checklist / service report","active":true},{"id":"c26","sr":26,"section":"D. Engineering – PPM","activity":"Elevators (passenger lifts) (criticality A)","freq":"Monthly","dueText":"Every month","rule":"every","months":[],"once":"","ref":"Annexure 3, 3.3 PPM frequency","evidence":"PPM checklist / service report","active":true},{"id":"c27","sr":27,"section":"D. Engineering – PPM","activity":"Ventilation fans (criticality B)","freq":"Quarterly","dueText":"Mar, Jun, Sep, Dec","rule":"quarterly","months":[],"once":"","ref":"Annexure 3, 3.3 PPM frequency","evidence":"PPM checklist / service report","active":true},{"id":"c28","sr":28,"section":"D. Engineering – PPM","activity":"Earthing pits (criticality C)","freq":"Quarterly","dueText":"Mar, Jun, Sep, Dec","rule":"quarterly","months":[],"once":"","ref":"Annexure 3, 3.3 PPM frequency","evidence":"PPM checklist / service report","active":true},{"id":"c29","sr":29,"section":"D. Engineering – PPM","activity":"Hydro-pneumatic system – domestic water transfer pumps (criticality A)","freq":"Quarterly","dueText":"Mar, Jun, Sep, Dec","rule":"quarterly","months":[],"once":"","ref":"Annexure 3, 3.3 PPM frequency","evidence":"PPM checklist / service report","active":true},{"id":"c30","sr":30,"section":"D. Engineering – PPM","activity":"Hydro-pneumatic system – domestic water pumps (criticality A)","freq":"Quarterly","dueText":"Mar, Jun, Sep, Dec","rule":"quarterly","months":[],"once":"","ref":"Annexure 3, 3.3 PPM frequency","evidence":"PPM checklist / service report","active":true},{"id":"c31","sr":31,"section":"D. Engineering – PPM","activity":"Firefighting main pumps (criticality A)","freq":"Quarterly","dueText":"Mar, Jun, Sep, Dec","rule":"quarterly","months":[],"once":"","ref":"Annexure 3, 3.3 PPM frequency","evidence":"PPM checklist / service report","active":true},{"id":"c32","sr":32,"section":"D. Engineering – PPM","activity":"Firefighting jockey pumps (criticality A)","freq":"Quarterly","dueText":"Mar, Jun, Sep, Dec","rule":"quarterly","months":[],"once":"","ref":"Annexure 3, 3.3 PPM frequency","evidence":"PPM checklist / service report","active":true},{"id":"c33","sr":33,"section":"D. Engineering – PPM","activity":"Booster pumps (criticality A)","freq":"Quarterly","dueText":"Mar, Jun, Sep, Dec","rule":"quarterly","months":[],"once":"","ref":"Annexure 3, 3.3 PPM frequency","evidence":"PPM checklist / service report","active":true},{"id":"c34","sr":34,"section":"D. Engineering – PPM","activity":"Sprinkler system (PRVs and isolation valves) (criticality A)","freq":"Quarterly","dueText":"Mar, Jun, Sep, Dec","rule":"quarterly","months":[],"once":"","ref":"Annexure 3, 3.3 PPM frequency","evidence":"PPM checklist / service report","active":true},{"id":"c35","sr":35,"section":"D. Engineering – PPM","activity":"Fire extinguishers (criticality A)","freq":"Quarterly","dueText":"Mar, Jun, Sep, Dec","rule":"quarterly","months":[],"once":"","ref":"Annexure 3, 3.3 PPM frequency","evidence":"PPM checklist / service report","active":true},{"id":"c36","sr":36,"section":"D. Engineering – PPM","activity":"Wet riser system incl. hose reels (criticality A)","freq":"Quarterly","dueText":"Mar, Jun, Sep, Dec","rule":"quarterly","months":[],"once":"","ref":"Annexure 3, 3.3 PPM frequency","evidence":"PPM checklist / service report","active":true},{"id":"c37","sr":37,"section":"D. Engineering – PPM","activity":"Fire alarm panels (criticality A)","freq":"Quarterly","dueText":"Mar, Jun, Sep, Dec","rule":"quarterly","months":[],"once":"","ref":"Annexure 3, 3.3 PPM frequency","evidence":"PPM checklist / service report","active":true},{"id":"c38","sr":38,"section":"D. Engineering – PPM","activity":"Fire alarm detectors / MCP (criticality A)","freq":"Quarterly","dueText":"Mar, Jun, Sep, Dec","rule":"quarterly","months":[],"once":"","ref":"Annexure 3, 3.3 PPM frequency","evidence":"PPM checklist / service report","active":true},{"id":"c39","sr":39,"section":"D. Engineering – PPM","activity":"DG set – quarterly service (criticality A)","freq":"Quarterly","dueText":"Mar, Jun, Sep, Dec","rule":"quarterly","months":[],"once":"","ref":"Annexure 3, 3.3 PPM frequency","evidence":"PPM checklist / service report","active":true},{"id":"c40","sr":40,"section":"D. Engineering – PPM","activity":"STP – plant maintenance (100 KLD) (criticality A)","freq":"Quarterly","dueText":"Mar, Jun, Sep, Dec","rule":"quarterly","months":[],"once":"","ref":"Annexure 3, 3.3 PPM frequency","evidence":"PPM checklist / service report","active":true},{"id":"c41","sr":41,"section":"D. Engineering – PPM","activity":"Aviation lights (criticality B)","freq":"Annual","dueText":"Month as per Annual Maintenance Plan","rule":"months","months":[],"once":"","ref":"Annexure 3, 3.3 PPM frequency","evidence":"PPM checklist / service report","active":true},{"id":"c42","sr":42,"section":"D. Engineering – PPM","activity":"Lightning arrestor (criticality C)","freq":"Annual","dueText":"Month as per Annual Maintenance Plan","rule":"months","months":[],"once":"","ref":"Annexure 3, 3.3 PPM frequency","evidence":"PPM checklist / service report","active":true},{"id":"c43","sr":43,"section":"D. Engineering – PPM","activity":"Transformers (Tata Power) (criticality A)","freq":"Annual","dueText":"Month as per Annual Maintenance Plan","rule":"months","months":[],"once":"","ref":"Annexure 3, 3.3 PPM frequency","evidence":"PPM checklist / service report","active":true},{"id":"c44","sr":44,"section":"D. Engineering – PPM","activity":"Bore well (criticality B)","freq":"Not specified","dueText":"PSIPL to define","rule":"months","months":[],"once":"","ref":"Annexure 3, 3.3 PPM frequency","evidence":"PPM checklist / service report","active":true},{"id":"c45","sr":45,"section":"D. Engineering – PPM","activity":"Hydrants (criticality A)","freq":"Not specified","dueText":"PSIPL to define","rule":"months","months":[],"once":"","ref":"Annexure 3, 3.3 PPM frequency","evidence":"PPM checklist / service report","active":true},{"id":"c46","sr":46,"section":"D. Engineering – PPM","activity":"Swimming pool filtration plant (criticality A)","freq":"Not specified","dueText":"PSIPL to define","rule":"months","months":[],"once":"","ref":"Annexure 3, 3.3 PPM frequency","evidence":"PPM checklist / service report","active":true},{"id":"c47","sr":47,"section":"D. Engineering – PPM","activity":"Substation (Tata Power) (criticality A)","freq":"Not specified","dueText":"PSIPL to define","rule":"months","months":[],"once":"","ref":"Annexure 3, 3.3 PPM frequency","evidence":"PPM checklist / service report","active":true},{"id":"c48","sr":48,"section":"D. Engineering – PPM","activity":"Hydro-pneumatic system (general) (criticality A)","freq":"Not specified","dueText":"PSIPL to define","rule":"months","months":[],"once":"","ref":"Annexure 3, 3.3 PPM frequency","evidence":"PPM checklist / service report","active":true},{"id":"c49","sr":49,"section":"D. Engineering – PPM","activity":"Daily on/off operation of equipment as per schedule","freq":"Daily (monthly summary)","dueText":"Every month","rule":"every","months":[],"once":"","ref":"Annexure 3 – Operations","evidence":"Log book summary","active":true},{"id":"c50","sr":50,"section":"D. Engineering – PPM","activity":"Annual Maintenance Plan and PPM task sheets / SOPs in place","freq":"Annual (review monthly)","dueText":"Every month","rule":"every","months":[],"once":"","ref":"Annexure 3 – PPM 1-2","evidence":"Copy of plan","active":true},{"id":"c51","sr":51,"section":"E. Inspections & statutory","activity":"Annual electrical inspection – PWD","freq":"Annual","dueText":"Month as per due date","rule":"months","months":[],"once":"","ref":"Annexure 3 – Inspections 1","evidence":"Inspection certificate","active":true},{"id":"c52","sr":52,"section":"E. Inspections & statutory","activity":"Testing & inspection of equipment as per test plan; test reports","freq":"As per test plan","dueText":"As scheduled","rule":"months","months":[],"once":"","ref":"Annexure 3 – Inspections 2-3","evidence":"Test reports","active":true},{"id":"c53","sr":53,"section":"E. Inspections & statutory","activity":"Fire & life safety: day-to-day operation, routine testing and readiness (AMC with Client)","freq":"Monthly","dueText":"Every month","rule":"every","months":[],"once":"","ref":"Clause 7(f)","evidence":"Readiness checklist","active":true},{"id":"c54","sr":54,"section":"E. Inspections & statutory","activity":"Fire System & WTP positions (Annexure IB) – 3-month review","freq":"One-time","dueText":"Dec-26 (3 months from 01.09.2026)","rule":"once","months":[],"once":"2026-12","ref":"Annexure IB note","evidence":"Review note","active":true},{"id":"c55","sr":55,"section":"F. Complaints & SLA","activity":"Complaints logged with priority P1/P2/P3 and tracked","freq":"Monthly","dueText":"Every month","rule":"every","months":[],"once":"","ref":"Annexure II 2.3; Annexure 3 – Corrective 2","evidence":"Complaint register summary","active":true},{"id":"c56","sr":56,"section":"F. Complaints & SLA","activity":"P1 Emergency: response within 30 min, resolution within 24 hrs","freq":"Monthly","dueText":"Every month","rule":"every","months":[],"once":"","ref":"Annexure II 2.3","evidence":"Count within / outside SLA","active":true,"sla":"P1"},{"id":"c57","sr":57,"section":"F. Complaints & SLA","activity":"P2 Urgent: response 2–4 hrs, resolution 2–72 hrs","freq":"Monthly","dueText":"Every month","rule":"every","months":[],"once":"","ref":"Annexure II 2.3","evidence":"Count within / outside SLA","active":true,"sla":"P2"},{"id":"c58","sr":58,"section":"F. Complaints & SLA","activity":"P3 Routine: response 6–8 hrs, resolution up to 5 working days","freq":"Monthly","dueText":"Every month","rule":"every","months":[],"once":"","ref":"Annexure II 2.3","evidence":"Count within / outside SLA","active":true,"sla":"P3"},{"id":"c59","sr":59,"section":"G. Vendor monitoring","activity":"Daily monitoring of agencies as per schedule and checklist (Fire, WTP, Haryali, Martinet, S&IB)","freq":"Daily (monthly summary)","dueText":"Every month","rule":"every","months":[],"once":"","ref":"Annexure 3 – Operations 3","evidence":"Vendor monitoring summary","active":true},{"id":"c60","sr":60,"section":"G. Vendor monitoring","activity":"Equipment rental items (vacuum cleaner, single disc machine, laptop) available and working","freq":"Monthly","dueText":"Every month","rule":"every","months":[],"once":"","ref":"Annexure IA item 10","evidence":"Photos","active":true},{"id":"c61","sr":61,"section":"H. Reporting","activity":"Monthly MIS: PI, attendance, PPM status, complaints, incidents","freq":"Monthly","dueText":"Every month","rule":"every","months":[],"once":"","ref":"Clause 3(d); process mail of 19.12.2026","evidence":"MIS file","active":true}];
+const clYmLabel = ym => ym ? CL_MON[Number(ym.slice(5,7))-1]+"-"+ym.slice(0,4) : "";
+const clYmNow = () => { const d=new Date(new Date().toLocaleString("en-US",{timeZone:"Asia/Kolkata"})); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0"); };
+const clMonths = () => { const out=[]; let [y,m]=CL_START.split("-").map(Number); const end=clYmNow(); let guard=0;
+  while(guard++<240){ const ym=y+"-"+String(m).padStart(2,"0"); out.push(ym); if(ym>=end) break; m++; if(m>12){m=1;y++;} } return out.reverse(); };
+const clIsDue = (c, ym) => {
+  if(!c || c.active===false) return false;
+  const m = Number(ym.slice(5,7));
+  if(c.rule==="every") return true;
+  if(c.rule==="quarterly") return [3,6,9,12].indexOf(m)>=0;
+  if(c.rule==="once") return c.once===ym;
+  return toArr(c.months).map(Number).indexOf(m)>=0;
+};
+const clDueText = c => c.rule==="every" ? "Every month" : c.rule==="quarterly" ? "Mar, Jun, Sep, Dec" :
+  c.rule==="once" ? (c.once?clYmLabel(c.once):"Month not set") :
+  (toArr(c.months).length ? toArr(c.months).map(Number).sort((a,b)=>a-b).map(x=>CL_MON[x-1]).join(", ") : "Month not set");
+const clSortChecks = arr => arr.slice().sort((a,b)=>(Number(a.sr)||999)-(Number(b.sr)||999));
+const clFiles = it => toArr(it && it.files).filter(f=>f && f.id);
+const clNeedsEv = it => it && (it.status==="Done"||it.status==="Partly done") && !clFiles(it).length;
+function clStats(list, items){
+  const s={due:list.length, done:0, partly:0, notdone:0, notdue:0, na:0, pending:0, missingEv:0};
+  list.forEach(c=>{ const it=items[c.id]||{}; const st=it.status||"";
+    if(st==="Done") s.done++; else if(st==="Partly done") s.partly++; else if(st==="Not done") s.notdone++;
+    else if(st==="Not due") s.notdue++; else if(st==="NA") s.na++; else s.pending++;
+    if(clNeedsEv(it)) s.missingEv++; });
+  s.applicable = s.due - s.notdue - s.na;
+  s.pct = s.applicable>0 ? Math.round(s.done*1000/s.applicable)/10 : 0;
+  return s;
+}
+const clFmtDate = iso => iso ? iso.slice(8,10)+"."+iso.slice(5,7)+"."+iso.slice(0,4) : "";
+const clSlaOk = r => { if(!r) return true; const t=Number(r.total||0), w=Number(r.within||0), o=Number(r.outside||0); return (r.total===undefined||r.total==="") || t===w+o; };
+
+/* shrink photos before saving (max 1600px, JPEG) — keeps the database light */
+function clReadFile(file){
+  return new Promise((resolve,reject)=>{
+    const isImg = /^image\//.test(file.type);
+    const fr = new FileReader();
+    fr.onerror = () => reject(new Error("Could not read file"));
+    fr.onload = () => {
+      if(!isImg){ resolve({data:fr.result, type:file.type||"application/octet-stream", size:file.size}); return; }
+      const img = new Image();
+      img.onload = () => {
+        const max=1600, sc=Math.min(1, max/Math.max(img.width,img.height));
+        const cv=document.createElement("canvas"); cv.width=Math.round(img.width*sc); cv.height=Math.round(img.height*sc);
+        cv.getContext("2d").drawImage(img,0,0,cv.width,cv.height);
+        const data=cv.toDataURL("image/jpeg",0.72);
+        resolve({data, type:"image/jpeg", size:Math.round(data.length*0.75)});
+      };
+      img.onerror = () => resolve({data:fr.result, type:file.type, size:file.size});
+      img.src = fr.result;
+    };
+    fr.readAsDataURL(file);
+  });
+}
+async function clOpenFile(fid, name){
+  const w = window.open("", "_blank");
+  try{
+    const snap = await DB.ref(CL_PATH+"/files/"+fid).once("value"); const f = snap.val();
+    if(!f || !f.data){ if(w) w.close(); alert("File not found"); return; }
+    const bin = atob(f.data.split(",")[1]); const arr = new Uint8Array(bin.length);
+    for(let i=0;i<bin.length;i++) arr[i]=bin.charCodeAt(i);
+    const url = URL.createObjectURL(new Blob([arr],{type:f.type||"application/octet-stream"}));
+    if(w) w.location.href = url; else window.open(url,"_blank");
+  }catch(e){ if(w) w.close(); alert("Could not open file: "+e.message); }
+}
+
+function clMonthRows(checks, month, ym){
+  /* submitted months use the check list frozen at submission, so later master edits do not change history */
+  const snap = month && month.snapshot ? toArr(month.snapshot) : null;
+  if(snap && snap.length) return clSortChecks(snap);
+  return clSortChecks(checks.filter(c=>clIsDue(c,ym)));
+}
+
+const clPdfTxt = v => String(v==null?"":v).replace(/÷/g,"/").replace(/[“”]/g,'"').replace(/[‘’]/g,"'").replace(/≤/g,"<=").replace(/≥/g,">=");
+function clExportPdf(ym, rows0, month, items, sla){
+  const rows = rows0.map(c=>({...c, activity:clPdfTxt(c.activity), section:clPdfTxt(c.section), ref:clPdfTxt(c.ref), freq:clPdfTxt(c.freq)}));
+  const { jsPDF } = window.jspdf; const doc = new jsPDF({orientation:"landscape",unit:"mm",format:"a4"});
+  const W=doc.internal.pageSize.getWidth(), M=10, NAVY=[26,37,47], RED=[253,226,226];
+  const s = clStats(rows, items);
+  doc.setFont("helvetica","bold"); doc.setFontSize(13); doc.setTextColor(26,37,47);
+  doc.text("CCPT Awasiya Parisar Sanrakshan Association – The Residency", W/2, 12, {align:"center"});
+  doc.setFontSize(11); doc.text("PSIPL Monthly Checklist – "+clYmLabel(ym), W/2, 18, {align:"center"});
+  doc.setFont("helvetica","normal"); doc.setFontSize(8.5); doc.setTextColor(90,90,90);
+  const stx = month && month.status==="submitted" ? "Submitted by Property Manager on "+(month.submittedAt||"") : "DRAFT – not yet submitted by Property Manager";
+  doc.text(stx+"   ·   Generated "+tsNow(), W/2, 23, {align:"center"});
+  doc.autoTable({startY:27, theme:"grid", margin:{left:M,right:M}, styles:{fontSize:9,halign:"center",cellPadding:2},
+    headStyles:{fillColor:NAVY,textColor:255},
+    head:[["Checks due","Applicable","Done","Partly done","Not done","Pending","Not due / NA","% Done","Missing evidence"]],
+    body:[[s.due,s.applicable,s.done,s.partly,s.notdone,s.pending,s.notdue+s.na,s.pct+"%",s.missingEv]],
+    didParseCell:d=>{ if(d.section==="body"&&d.column.index===8&&s.missingEv>0){ d.cell.styles.fillColor=RED; d.cell.styles.textColor=[160,20,20]; d.cell.styles.fontStyle="bold"; } }});
+  /* section summary */
+  const secs={}; rows.forEach(c=>{ (secs[c.section]=secs[c.section]||[]).push(c); });
+  doc.autoTable({startY:doc.lastAutoTable.finalY+4, theme:"grid", margin:{left:M,right:M}, styles:{fontSize:8.5,cellPadding:1.6},
+    headStyles:{fillColor:NAVY,textColor:255},
+    head:[["Section","Due","Done","Partly","Not done","Pending","Not due / NA","% Done"]],
+    body:Object.keys(secs).map(k=>{ const t=clStats(secs[k],items); return [k,t.due,t.done,t.partly,t.notdone,t.pending,t.notdue+t.na,t.pct+"%"]; }),
+    columnStyles:{1:{halign:"center"},2:{halign:"center"},3:{halign:"center"},4:{halign:"center"},5:{halign:"center"},6:{halign:"center"},7:{halign:"center"}}});
+  /* SLA */
+  doc.autoTable({startY:doc.lastAutoTable.finalY+4, theme:"grid", margin:{left:M,right:M}, tableWidth:150, styles:{fontSize:8.5,cellPadding:1.6,halign:"center"},
+    headStyles:{fillColor:NAVY,textColor:255},
+    head:[["Complaints","Total","Within SLA","Outside SLA","SLA %"]],
+    body:["P1","P2","P3"].map(p=>{ const r=sla[p]||{}; const t=Number(r.total||0), w=Number(r.within||0);
+      return [p+(p==="P1"?" Emergency":p==="P2"?" Urgent":" Routine"), r.total===undefined||r.total===""?"–":t, r.within===undefined||r.within===""?"–":w, r.outside===undefined||r.outside===""?"–":Number(r.outside||0), t>0?Math.round(w*100/t)+"%":"–"]; })});
+  /* exceptions */
+  const exc = rows.filter(c=>{ const it=items[c.id]||{}; return it.status==="Not done"||it.status==="Partly done"||!it.status; });
+  if(exc.length){
+    doc.autoTable({startY:doc.lastAutoTable.finalY+4, theme:"grid", margin:{left:M,right:M}, styles:{fontSize:8.2,cellPadding:1.5},
+      headStyles:{fillColor:[153,27,27],textColor:255},
+      head:[[{content:"Not done / Partly done / Pending – with remarks",colSpan:4}],["Sr","Activity / check","Status","Remarks"]],
+      body:exc.map(c=>{ const it=items[c.id]||{}; return [c.sr,c.activity,it.status||"Pending",clPdfTxt(it.remarks)]; }),
+      columnStyles:{0:{cellWidth:10,halign:"center"},1:{cellWidth:110},2:{cellWidth:24}}});
+  }
+  /* full list */
+  doc.addPage();
+  doc.autoTable({startY:12, theme:"grid", margin:{left:M,right:M}, styles:{fontSize:7.6,cellPadding:1.3,valign:"top"},
+    headStyles:{fillColor:NAVY,textColor:255}, showHead:"everyPage",
+    head:[["Sr","Section","Activity / check","Frequency","Agreement ref.","Status","Date done","Remarks","Evidence"]],
+    body:rows.map(c=>{ const it=items[c.id]||{}; const n=clFiles(it).length;
+      return [c.sr,c.section,c.activity+(c.sla&&sla[c.sla]&&sla[c.sla].total!==undefined&&sla[c.sla].total!==""?"  [Total "+sla[c.sla].total+", within "+(sla[c.sla].within||0)+", outside "+(sla[c.sla].outside||0)+"]":""),
+        c.freq,c.ref||"",it.status||"Pending",clFmtDate(it.date),clPdfTxt(it.remarks), n?n+" file"+(n>1?"s":""):(clNeedsEv(it)?"MISSING":"–")]; }),
+    columnStyles:{0:{cellWidth:9,halign:"center"},1:{cellWidth:30},2:{cellWidth:72},3:{cellWidth:22},4:{cellWidth:32},5:{cellWidth:20},6:{cellWidth:18},8:{cellWidth:18,halign:"center"}},
+    didParseCell:d=>{ if(d.section!=="body") return; const c=rows[d.row.index]; const it=items[c.id]||{};
+      if(d.column.index===8 && clNeedsEv(it)){ d.cell.styles.fillColor=RED; d.cell.styles.textColor=[160,20,20]; d.cell.styles.fontStyle="bold"; }
+      if(d.column.index===5){ const st=it.status||""; if(st==="Not done") d.cell.styles.textColor=[170,20,20]; else if(st==="Partly done") d.cell.styles.textColor=[160,90,0]; else if(st==="Done") d.cell.styles.textColor=[20,110,50]; } }});
+  const n=doc.internal.getNumberOfPages();
+  for(let i=1;i<=n;i++){ doc.setPage(i); doc.setFontSize(7.5); doc.setTextColor(120,120,120);
+    doc.text("PSIPL Monthly Checklist – "+clYmLabel(ym)+"  ·  Page "+i+" of "+n, W/2, doc.internal.pageSize.getHeight()-5, {align:"center"}); }
+  doc.save("CCPT_PSIPL_Checklist_"+clYmLabel(ym)+".pdf");
+}
+function clExportXlsx(ym, rows, month, items, sla){
+  const wb=XLSX.utils.book_new(); const s=clStats(rows,items);
+  const data=rows.map(c=>{ const it=items[c.id]||{}; const n=clFiles(it).length;
+    return {"Sr":c.sr,"Section":c.section,"Activity / check":c.activity,"Frequency":c.freq,"Due":clDueText(c),"Agreement reference":c.ref||"",
+      "Evidence required":c.evidence||"","Status":it.status||"Pending","Date done":clFmtDate(it.date),"Remarks":it.remarks||"",
+      "Evidence files":n,"Evidence missing":clNeedsEv(it)?"YES":"","Files":clFiles(it).map(f=>f.name).join("; ")}; });
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(data),"Checklist");
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(["P1","P2","P3"].map(p=>{ const r=sla[p]||{}; return {"Priority":p,"Total":r.total===undefined?"":Number(r.total||0),"Within SLA":r.within===undefined?"":Number(r.within||0),"Outside SLA":r.outside===undefined?"":Number(r.outside||0)}; })),"Complaints SLA");
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet([{"Month":clYmLabel(ym),"Status":month&&month.status==="submitted"?"Submitted "+(month.submittedAt||""):"Draft","Checks due":s.due,"Applicable":s.applicable,"Done":s.done,"Partly done":s.partly,"Not done":s.notdone,"Pending":s.pending,"Not due / NA":s.notdue+s.na,"% Done":s.pct,"Missing evidence":s.missingEv}]),"Summary");
+  XLSX.writeFile(wb,"CCPT_PSIPL_Checklist_"+clYmLabel(ym)+".xlsx");
+}
+
+function ClItemRow({c, it, locked, ym, sla, onSave, onUpload, onDelFile, busy}){
+  const [rem, setRem] = useState(it.remarks||"");
+  useEffect(()=>{ setRem(it.remarks||""); }, [it.remarks]);
+  const files = clFiles(it); const miss = clNeedsEv(it);
+  const slaRow = c.sla ? (sla[c.sla]||{}) : null;
+  const setSla = (k,v) => onSave(null, {[k]: v===""?"":Math.max(0,Number(v)||0)}, c.sla);
+  return (
+    <div className={`bg-white rounded-xl border p-3 ${miss?"border-red-300":"border-amber-100"}`}>
+      <div className="flex gap-2 items-start">
+        <span className="text-[11px] font-bold text-amber-700 bg-amber-50 border border-amber-200 rounded px-1.5 py-0.5 mt-0.5">{c.sr}</span>
+        <div className="flex-1 min-w-0">
+          <div className="text-sm font-semibold text-gray-800 leading-snug">{c.activity}</div>
+          <div className="text-[11px] text-gray-500 mt-0.5">{c.freq} · {c.ref}</div>
+          <div className="text-[11px] text-blue-700 mt-0.5">Evidence: {c.evidence||"–"}</div>
+        </div>
+      </div>
+      {slaRow && (
+        <div className="grid grid-cols-3 gap-2 mt-2">
+          {[["total","Total"],["within","Within SLA"],["outside","Outside SLA"]].map(([k,l])=>(
+            <label key={k} className="text-[11px] text-gray-600">{l}
+              <input type="number" min="0" disabled={locked} value={slaRow[k]===undefined?"":slaRow[k]}
+                onChange={e=>setSla(k,e.target.value)} className={INP+" !py-1.5"}/>
+            </label>))}
+          {!clSlaOk(slaRow) && <div className="col-span-3 text-[11px] text-red-600 font-semibold">Within + Outside should equal Total</div>}
+        </div>)}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-2">
+        <select disabled={locked} value={it.status||""} onChange={e=>onSave({status:e.target.value})}
+          className={`px-2 py-1.5 rounded-lg text-sm border font-semibold ${it.status?CL_ST_TONE[it.status]:"bg-white border-amber-200 text-gray-500"}`}>
+          <option value="">– Status –</option>{CL_STATUSES.map(s=><option key={s} value={s}>{s}</option>)}
+        </select>
+        <input type="date" disabled={locked} value={it.date||""} onChange={e=>onSave({date:e.target.value})} className="px-2 py-1.5 rounded-lg text-sm border border-amber-200"/>
+        <input disabled={locked} value={rem} placeholder="Remarks" onChange={e=>setRem(e.target.value)}
+          onBlur={()=>{ if(rem!==(it.remarks||"")) onSave({remarks:rem}); }} className="col-span-2 px-2 py-1.5 rounded-lg text-sm border border-amber-200"/>
+      </div>
+      <div className="flex flex-wrap items-center gap-2 mt-2">
+        {files.map(f=>(
+          <span key={f.id} className="inline-flex items-center gap-1 bg-blue-50 border border-blue-200 rounded-full px-2 py-0.5 text-[11px] text-blue-800">
+            <button onClick={()=>clOpenFile(f.id,f.name)} className="underline">{/pdf/i.test(f.type||f.name)?"📄":"🖼"} {f.name.length>22?f.name.slice(0,20)+"…":f.name}</button>
+            {!locked && <button onClick={()=>onDelFile(f)} className="text-red-500 font-bold ml-1">✕</button>}
+          </span>))}
+        {!locked && (
+          <label className={`inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-full border cursor-pointer ${busy?"opacity-50":""} border-amber-300 text-amber-800 bg-amber-50`}>
+            {busy?"Uploading…":"📎 Add photo / PDF"}
+            <input type="file" accept="image/*,application/pdf" multiple className="hidden" disabled={busy}
+              onChange={e=>{ const fl=Array.from(e.target.files||[]); e.target.value=""; if(fl.length) onUpload(fl); }}/>
+          </label>)}
+        {miss && <span className="text-[11px] font-bold text-red-600">Evidence missing</span>}
+      </div>
+    </div>
+  );
+}
+
+function ClSummary({rows, items, sla, month, ym, onExport}){
+  const s = clStats(rows, items);
+  const secs={}; rows.forEach(c=>{ (secs[c.section]=secs[c.section]||[]).push(c); });
+  const exc = rows.filter(c=>{ const it=items[c.id]||{}; return it.status==="Not done"||it.status==="Partly done"; });
+  const pend = rows.filter(c=>!(items[c.id]||{}).status);
+  const miss = rows.filter(c=>clNeedsEv(items[c.id]));
+  const tile=(l,v,cls)=>(<div className={`rounded-xl border px-3 py-2 ${cls||"bg-white border-amber-100"}`}><div className="text-[11px] text-gray-500">{l}</div><div className="text-xl font-bold">{v}</div></div>);
+  return (
+    <div className="space-y-4">
+      <div className={`rounded-xl px-3 py-2 text-xs font-semibold ${month&&month.status==="submitted"?"bg-emerald-50 text-emerald-800 border border-emerald-200":"bg-amber-50 text-amber-800 border border-amber-200"}`}>
+        {month&&month.status==="submitted" ? "✓ Submitted by Property Manager on "+(month.submittedAt||"") : "Draft – not yet submitted by the Property Manager"}
+      </div>
+      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
+        {tile("% Done", s.pct+"%", "bg-emerald-50 border-emerald-200")}
+        {tile("Done", s.done+" / "+s.applicable)}
+        {tile("Partly done", s.partly)}
+        {tile("Not done", s.notdone, s.notdone?"bg-red-50 border-red-200":null)}
+        {tile("Pending", s.pending, s.pending?"bg-amber-50 border-amber-200":null)}
+        {tile("Not due / NA", s.notdue+s.na)}
+        {tile("Missing evidence", s.missingEv, s.missingEv?"bg-red-50 border-red-300 text-red-700":null)}
+      </div>
+      {onExport && <div className="flex gap-2">
+        <button onClick={()=>onExport("pdf")} className="btn-gold px-4 py-2 rounded-lg text-xs">⬇ PDF for BOD group</button>
+        <button onClick={()=>onExport("xlsx")} className="px-4 py-2 rounded-lg text-xs font-semibold border border-emerald-300 text-emerald-800 bg-emerald-50">⬇ Excel</button>
+      </div>}
+      <div className="bg-white rounded-xl border border-amber-100 overflow-x-auto">
+        <table className="w-full text-xs"><thead><tr className="bg-amber-900 text-white">
+          {["Section","Due","Done","Partly","Not done","Pending","Not due/NA","% Done"].map(h=><th key={h} className="px-2 py-1.5 text-left">{h}</th>)}</tr></thead>
+          <tbody>{Object.keys(secs).map(k=>{ const t=clStats(secs[k],items); return (
+            <tr key={k} className="border-t border-amber-50"><td className="px-2 py-1.5 font-semibold">{k}</td><td className="px-2">{t.due}</td><td className="px-2">{t.done}</td>
+              <td className="px-2">{t.partly}</td><td className={`px-2 ${t.notdone?"text-red-700 font-bold":""}`}>{t.notdone}</td><td className="px-2">{t.pending}</td><td className="px-2">{t.notdue+t.na}</td><td className="px-2 font-bold">{t.pct}%</td></tr>); })}</tbody></table>
+      </div>
+      <div className="bg-white rounded-xl border border-amber-100 overflow-x-auto">
+        <div className="px-3 py-2 font-bold text-amber-900 text-sm">Complaints & SLA</div>
+        <table className="w-full text-xs"><thead><tr className="bg-amber-50 text-amber-900">{["Priority","Total","Within SLA","Outside SLA","SLA %"].map(h=><th key={h} className="px-2 py-1.5 text-left">{h}</th>)}</tr></thead>
+          <tbody>{["P1","P2","P3"].map(p=>{ const r=sla[p]||{}; const t=Number(r.total||0), w=Number(r.within||0), o=Number(r.outside||0); const blank=r.total===undefined||r.total==="";
+            return <tr key={p} className="border-t border-amber-50"><td className="px-2 py-1.5 font-semibold">{p} {p==="P1"?"Emergency":p==="P2"?"Urgent":"Routine"}</td>
+              <td className="px-2">{blank?"–":t}</td><td className="px-2">{blank?"–":w}</td><td className={`px-2 ${o?"text-red-700 font-bold":""}`}>{blank?"–":o}</td>
+              <td className="px-2">{t>0?Math.round(w*100/t)+"%":"–"}{!clSlaOk(r)&&<span className="text-red-600 font-bold ml-1">(totals don't add up)</span>}</td></tr>; })}</tbody></table>
+      </div>
+      <div className="bg-white rounded-xl border border-red-100">
+        <div className="px-3 py-2 font-bold text-red-800 text-sm">Not done / Partly done ({exc.length})</div>
+        {exc.length===0 ? <div className="px-3 pb-3 text-xs text-gray-400">None</div> :
+          exc.map(c=>{ const it=items[c.id]||{}; return (
+            <div key={c.id} className="px-3 py-2 border-t border-red-50 text-xs">
+              <span className={`inline-block px-1.5 py-0.5 rounded border font-bold mr-1 ${CL_ST_TONE[it.status]}`}>{it.status}</span>
+              <b>{c.sr}.</b> {c.activity}
+              <div className="text-gray-600 mt-0.5">Remarks: {it.remarks||<span className="text-gray-400">—</span>}</div>
+            </div>); })}
+      </div>
+      {pend.length>0 && <div className="bg-white rounded-xl border border-amber-100">
+        <div className="px-3 py-2 font-bold text-amber-800 text-sm">Status not filled ({pend.length})</div>
+        <div className="px-3 pb-3 text-xs text-gray-600">{pend.map(c=>c.sr).join(", ")}</div></div>}
+      <div className="bg-white rounded-xl border border-red-200">
+        <div className="px-3 py-2 font-bold text-red-700 text-sm">Evidence missing ({miss.length})</div>
+        {miss.length===0 ? <div className="px-3 pb-3 text-xs text-gray-400">None</div> :
+          miss.map(c=><div key={c.id} className="px-3 py-1.5 border-t border-red-50 text-xs text-red-700 font-semibold">{c.sr}. {c.activity} <span className="font-normal text-red-500">— needs: {c.evidence}</span></div>)}
+      </div>
+    </div>);
+}
+
+function ClCheckEditor({c, onSave, onClose}){
+  const [f, setF] = useState(()=>({section:"",activity:"",freq:"Monthly",rule:"every",months:[],once:"",ref:"",evidence:"",active:true,sla:"",...c, months:toArr(c&&c.months).map(Number)}));
+  const set=(k,v)=>setF(p=>({...p,[k]:v}));
+  return (
+    <div className="space-y-3">
+      <Fld label="Section"><input className={INP} value={f.section} onChange={e=>set("section",e.target.value)} list="cl-secs"/></Fld>
+      <Fld label="Activity / check"><textarea className={INP} rows={2} value={f.activity} onChange={e=>set("activity",e.target.value)}/></Fld>
+      <div className="grid grid-cols-2 gap-3">
+        <Fld label="Frequency (as in agreement)"><input className={INP} value={f.freq} onChange={e=>set("freq",e.target.value)}/></Fld>
+        <Fld label="Shown in which months"><select className={INP} value={f.rule} onChange={e=>set("rule",e.target.value)}>{CL_RULES.map(([k,l])=><option key={k} value={k}>{l}</option>)}</select></Fld>
+      </div>
+      {f.rule==="months" && <Fld label="Due months">
+        <div className="flex flex-wrap gap-1.5">{CL_MON.map((m,i)=>{ const on=f.months.indexOf(i+1)>=0; return (
+          <button key={m} type="button" onClick={()=>set("months", on?f.months.filter(x=>x!==i+1):f.months.concat([i+1]))}
+            className={`px-2.5 py-1 rounded-lg text-xs font-semibold border ${on?"bg-amber-700 text-white border-amber-700":"bg-white text-gray-600 border-amber-200"}`}>{m}</button>); })}</div></Fld>}
+      {f.rule==="once" && <Fld label="Month"><input type="month" className={INP} value={f.once} onChange={e=>set("once",e.target.value)}/></Fld>}
+      <Fld label="Agreement reference"><input className={INP} value={f.ref} onChange={e=>set("ref",e.target.value)}/></Fld>
+      <Fld label="Evidence Pratim to upload"><input className={INP} value={f.evidence} onChange={e=>set("evidence",e.target.value)}/></Fld>
+      <div className="grid grid-cols-2 gap-3">
+        <Fld label="Complaint count row"><select className={INP} value={f.sla||""} onChange={e=>set("sla",e.target.value)}><option value="">No</option><option>P1</option><option>P2</option><option>P3</option></select></Fld>
+        <Fld label="Active"><select className={INP} value={f.active===false?"no":"yes"} onChange={e=>set("active",e.target.value==="yes")}><option value="yes">Active</option><option value="no">Deactivated</option></select></Fld>
+      </div>
+      <div className="flex gap-2 pt-2">
+        <button onClick={()=>{ if(!f.section.trim()||!f.activity.trim()){ alert("Section and activity are required"); return; } onSave(f); }} className="btn-gold flex-1 py-2.5 rounded-xl text-sm">Save check</button>
+        <button onClick={onClose} className="px-4 py-2.5 rounded-xl text-sm border border-gray-200">Cancel</button>
+      </div>
+    </div>);
+}
+
+function ChecklistModule({mode, notify, onExit}){
+  const isAdmin = mode==="admin", isPm = mode==="pm", isBod = mode==="bod";
+  const [data, setData]   = useState(null);
+  const [ym, setYm]       = useState(clMonths()[0]);
+  const [view, setView]   = useState(isBod?"summary":"fill");
+  const [busyId, setBusyId] = useState("");
+  const [edit, setEdit]   = useState(null);
+  const [secOpen, setSecOpen] = useState({});
+  const [showInactive, setShowInactive] = useState(false);
+  const [pins, setPins]   = useState({pm:"",bod:""});
+
+  useEffect(()=>{
+    const ref = DB.ref(CL_PATH);
+    /* listen to checks, settings and months separately — the evidence files are loaded only when opened */
+    const out = {};
+    const parts = ["checks","months","settings"];
+    const offs = parts.map(p=>{ const r=ref.child(p); const h=r.on("value", s=>{ out[p]=s.val(); setData({...out, _ready:Object.keys(out).length===parts.length}); }); return ()=>r.off("value",h); });
+    return ()=>offs.forEach(f=>f());
+  },[]);
+  /* first run: load the master list from the agreement workbook */
+  useEffect(()=>{
+    if(!data || !data._ready || data.checks) return;
+    const seed={}; CL_MASTER.forEach(c=>{ seed[c.id]={...c, createdAt:tsNow()}; });
+    DB.ref(CL_PATH+"/checks").transaction(cur=>cur?undefined:seed).catch(console.error);
+  },[data]);
+  const setJson = data && data._ready ? JSON.stringify(data.settings||{}) : "";
+  useEffect(()=>{ if(!setJson) return; const st=JSON.parse(setJson); setPins({pm:st.pmPin||CL_DEFAULT_PINS.pm, bod:st.bodPin||CL_DEFAULT_PINS.bod}); },[setJson]);
+
+  if(!data || !data._ready) return <div className="p-10 text-center text-amber-700">Loading checklist…</div>;
+  const checks = Object.keys(data.checks||{}).map(k=>({...data.checks[k], id:k}));
+  const months = data.months||{};
+  const month = months[ym] || null;
+  const items = (month && month.items) || {};
+  const sla = (month && month.sla) || {};
+  const submitted = month && month.status==="submitted";
+  const locked = isBod || (isPm && submitted);
+  const rows = clMonthRows(checks, month, ym);
+  const s = clStats(rows, items);
+  const mPath = CL_PATH+"/months/"+ym;
+  const who = isAdmin?"Admin":isPm?"Pratim (PM)":"Director";
+
+  const saveItem = (cid, patch, slaKey) => {
+    if(locked) return;
+    if(slaKey){ DB.ref(mPath+"/sla/"+slaKey).update(patch).catch(e=>notify("Save failed: "+e.message,"error")); }
+    else DB.ref(mPath+"/items/"+cid).update({...patch, by:who, at:tsNow()}).catch(e=>notify("Save failed: "+e.message,"error"));
+    if(!month) DB.ref(mPath).update({status:"open", createdAt:tsNow()}).catch(()=>{});
+  };
+  const upload = async (c, fl) => {
+    setBusyId(c.id);
+    try{
+      const cur = clFiles(items[c.id]);
+      const add=[];
+      for(const file of fl){
+        if(!/^image\//.test(file.type) && !/pdf$/i.test(file.type) && !/\.pdf$/i.test(file.name)){ notify(file.name+": only photos or PDF","error"); continue; }
+        if(file.size>4*1024*1024 && !/^image\//.test(file.type)){ notify(file.name+": PDF larger than 4 MB – please compress","error"); continue; }
+        const r = await clReadFile(file);
+        const fid = ym.replace("-","")+"_"+c.id+"_"+uid();
+        await DB.ref(CL_PATH+"/files/"+fid).set({name:file.name, type:r.type, size:r.size, data:r.data, check:c.id, month:ym, at:tsNow(), by:who});
+        add.push({id:fid, name:file.name, type:r.type, size:r.size, at:tsNow()});
+      }
+      if(add.length){ saveItem(c.id, {files:cur.concat(add)}); notify(add.length+" file"+(add.length>1?"s":"")+" uploaded","success"); }
+    }catch(e){ notify("Upload failed: "+e.message,"error"); }
+    setBusyId("");
+  };
+  const delFile = (c, f) => {
+    if(!window.confirm("Remove "+f.name+"?")) return;
+    saveItem(c.id, {files:clFiles(items[c.id]).filter(x=>x.id!==f.id)});
+    DB.ref(CL_PATH+"/files/"+f.id).remove().catch(()=>{});
+  };
+  const submitMonth = () => {
+    const pend = rows.filter(c=>!(items[c.id]||{}).status).length;
+    const miss = s.missingEv;
+    let msg = "Submit "+clYmLabel(ym)+" checklist?\n\nAfter submitting you cannot edit it; only admin can reopen.";
+    if(pend) msg += "\n\n⚠ "+pend+" check(s) have no status.";
+    if(miss) msg += "\n⚠ "+miss+" Done / Partly done check(s) have no evidence.";
+    if(!window.confirm(msg)) return;
+    const snapshot = rows.map(c=>({id:c.id, sr:c.sr, section:c.section, activity:c.activity, freq:c.freq, rule:c.rule, months:toArr(c.months), once:c.once||"", ref:c.ref||"", evidence:c.evidence||"", sla:c.sla||""}));
+    DB.ref(mPath).update({status:"submitted", submittedAt:tsNow(), submittedBy:who, snapshot})
+      .then(()=>{ DB.ref(mPath+"/log").push({action:"submitted", by:who, at:tsNow()}); notify("Month submitted","success"); })
+      .catch(e=>notify("Submit failed: "+e.message,"error"));
+  };
+  const reopen = () => {
+    if(!window.confirm("Reopen "+clYmLabel(ym)+" for the Property Manager to edit?")) return;
+    DB.ref(mPath).update({status:"open", reopenedAt:tsNow(), snapshot:null})
+      .then(()=>{ DB.ref(mPath+"/log").push({action:"reopened", by:who, at:tsNow()}); notify("Month reopened","success"); });
+  };
+  const saveCheck = f => {
+    const id = f.id || ("c"+Date.now().toString(36));
+    const sr = f.sr || (Math.max(0,...checks.map(c=>Number(c.sr)||0))+1);
+    const rec = {sr, section:f.section.trim(), activity:f.activity.trim(), freq:f.freq||"", rule:f.rule, months:f.rule==="months"?f.months.slice().sort((a,b)=>a-b):[],
+      once:f.rule==="once"?(f.once||""):"", ref:f.ref||"", evidence:f.evidence||"", sla:f.sla||"", active:f.active!==false, updatedAt:tsNow()};
+    DB.ref(CL_PATH+"/checks/"+id).update(rec).then(()=>{ notify("Check saved","success"); setEdit(null); }).catch(e=>notify("Save failed: "+e.message,"error"));
+  };
+  const exportMonth = kind => { try{ kind==="pdf" ? clExportPdf(ym, rows, month, items, sla) : clExportXlsx(ym, rows, month, items, sla); }catch(e){ notify("Export failed: "+e.message,"error"); } };
+
+  const secs = []; const bySec = {};
+  rows.forEach(c=>{ if(!bySec[c.section]){ bySec[c.section]=[]; secs.push(c.section); } bySec[c.section].push(c); });
+  const unscheduled = checks.filter(c=>c.active!==false && ((c.rule==="months" && !toArr(c.months).length) || (c.rule==="once" && !c.once)));
+  const tabs = isBod ? [["summary","Summary"],["fill","All checks"]] : isAdmin ? [["fill","Fill / review"],["summary","Directors' view"],["master","Master list"]] : [["fill","Checklist"],["summary","Summary"]];
+
+  return (
+    <div className="max-w-4xl mx-auto px-3 sm:px-4 py-4">
+      <div className="flex flex-wrap items-center gap-2 mb-3">
+        <select value={ym} onChange={e=>setYm(e.target.value)} className="px-3 py-2 rounded-lg border border-amber-300 text-sm font-bold text-amber-900 bg-white">
+          {clMonths().map(m=><option key={m} value={m}>{clYmLabel(m)}{months[m]&&months[m].status==="submitted"?" ✓":""}</option>)}
+        </select>
+        <span className={`text-xs font-bold px-2 py-1 rounded-full border ${submitted?"bg-emerald-50 text-emerald-800 border-emerald-300":"bg-amber-50 text-amber-800 border-amber-300"}`}>{submitted?"Submitted":"Open"}</span>
+        <span className="text-xs text-gray-500">{s.due} checks due · {s.pct}% done</span>
+        <div className="flex-1"/>
+        {onExit && <button onClick={onExit} className="text-xs text-gray-500 underline">Log out</button>}
+      </div>
+      <div className="flex gap-1 mb-4 border-b border-amber-100">
+        {tabs.map(([k,l])=><button key={k} onClick={()=>setView(k)} className={`px-3 py-2 text-sm font-semibold border-b-2 ${view===k?"border-amber-600 text-amber-800":"border-transparent text-gray-400"}`}>{l}</button>)}
+      </div>
+
+      {view==="summary" && <ClSummary rows={rows} items={items} sla={sla} month={month} ym={ym} onExport={(isBod||isAdmin)?exportMonth:null}/>}
+
+      {view==="fill" && (<div>
+        {submitted && <div className="mb-3 rounded-xl px-3 py-2 text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200 flex flex-wrap items-center gap-2">
+          <span>✓ Submitted on {month.submittedAt}{isPm?" – locked. Ask admin to reopen if a change is needed.":""}</span>
+          {isAdmin && <button onClick={reopen} className="ml-auto px-3 py-1 rounded-lg bg-white border border-emerald-300 text-emerald-800">Reopen for PM</button>}
+        </div>}
+        {isAdmin && unscheduled.length>0 && <div className="mb-3 rounded-xl px-3 py-2 text-xs bg-blue-50 text-blue-800 border border-blue-200">
+          {unscheduled.length} check(s) have no due month set and will not appear in any month: {unscheduled.map(c=>c.sr).join(", ")}. Set months in Master list.</div>}
+        {secs.map(sec=>{ const list=bySec[sec]; const t=clStats(list,items); const open=secOpen[sec]!==false; return (
+          <div key={sec} className="mb-4">
+            <button onClick={()=>setSecOpen(p=>({...p,[sec]:!open}))} className="w-full flex items-center justify-between px-3 py-2 rounded-lg bg-amber-900 text-white text-sm font-semibold">
+              <span>{sec}</span><span className="text-xs text-amber-200">{t.done}/{t.applicable} done{t.missingEv?" · "+t.missingEv+" evidence missing":""} {open?"▾":"▸"}</span></button>
+            {open && <div className="space-y-2 mt-2">{list.map(c=>(
+              <ClItemRow key={c.id} c={c} it={items[c.id]||{}} locked={locked} ym={ym} sla={sla} busy={busyId===c.id}
+                onSave={(p,slaPatch,slaKey)=> slaKey ? saveItem(c.id, slaPatch, slaKey) : saveItem(c.id,p)}
+                onUpload={fl=>upload(c,fl)} onDelFile={f=>delFile(c,f)}/>))}</div>}
+          </div>); })}
+        {rows.length===0 && <div className="text-center text-sm text-gray-400 py-10">No checks due in {clYmLabel(ym)}.</div>}
+        {!locked && !submitted && rows.length>0 && (
+          <div className="sticky bottom-0 bg-gradient-to-t from-[var(--cream)] pt-4 pb-3">
+            <button onClick={submitMonth} className="btn-gold w-full py-3 rounded-xl text-sm">Submit {clYmLabel(ym)} ({s.done+s.partly+s.notdone+s.notdue+s.na}/{s.due} filled)</button>
+          </div>)}
+      </div>)}
+
+      {view==="master" && isAdmin && (<div>
+        <div className="flex flex-wrap items-center gap-2 mb-3">
+          <button onClick={()=>setEdit({})} className="btn-gold px-4 py-2 rounded-lg text-xs">+ Add check</button>
+          <label className="text-xs text-gray-600 flex items-center gap-1"><input type="checkbox" checked={showInactive} onChange={e=>setShowInactive(e.target.checked)}/> Show deactivated</label>
+          <div className="flex-1"/>
+          <span className="text-xs text-gray-500">{checks.filter(c=>c.active!==false).length} active checks</span>
+        </div>
+        <div className="bg-white rounded-xl border border-amber-100 p-3 mb-3 text-xs">
+          <div className="font-bold text-amber-900 mb-2">Access PINs</div>
+          <div className="flex flex-wrap gap-3 items-end">
+            <label>Property Manager (#checklist)<input className={INP+" !py-1.5 !w-28"} value={pins.pm} onChange={e=>setPins(p=>({...p,pm:e.target.value.trim()}))}/></label>
+            <label>Directors (#psipl)<input className={INP+" !py-1.5 !w-28"} value={pins.bod} onChange={e=>setPins(p=>({...p,bod:e.target.value.trim()}))}/></label>
+            <button onClick={()=>{ if(pins.pm.length<4||pins.bod.length<4){ notify("PINs need at least 4 digits","error"); return; }
+              DB.ref(CL_PATH+"/settings").update({pmPin:pins.pm, bodPin:pins.bod}).then(()=>notify("PINs saved","success")); }} className="px-3 py-2 rounded-lg border border-amber-300 text-amber-800 font-semibold">Save PINs</button>
+          </div>
+          <div className="text-gray-500 mt-2">Links: <b>residencyccpt.netlify.app/#checklist</b> (Pratim) · <b>residencyccpt.netlify.app/#psipl</b> (Directors, read-only)</div>
+        </div>
+        <div className="space-y-1.5">{clSortChecks(checks).filter(c=>showInactive||c.active!==false).map(c=>(
+          <div key={c.id} className={`bg-white rounded-lg border px-3 py-2 flex gap-2 items-start text-xs ${c.active===false?"opacity-50 border-gray-200":"border-amber-100"}`}>
+            <span className="font-bold text-amber-700 w-6">{c.sr}</span>
+            <div className="flex-1 min-w-0"><div className="font-semibold text-gray-800">{c.activity}</div>
+              <div className="text-gray-500">{c.section} · {c.freq} · <span className={((c.rule==="months"&&!toArr(c.months).length)||(c.rule==="once"&&!c.once))?"text-red-600 font-bold":"text-emerald-700 font-semibold"}>{clDueText(c)}</span>{c.sla?" · count row "+c.sla:""}{c.active===false?" · deactivated":""}</div></div>
+            <button onClick={()=>setEdit(c)} className="px-2 py-1 rounded border border-amber-200 text-amber-800 font-semibold">Edit</button>
+            <button onClick={()=>DB.ref(CL_PATH+"/checks/"+c.id).update({active:c.active===false, updatedAt:tsNow()})} className="px-2 py-1 rounded border border-gray-200 text-gray-600">{c.active===false?"Activate":"Deactivate"}</button>
+          </div>))}</div>
+        <datalist id="cl-secs">{Array.from(new Set(checks.map(c=>c.section))).map(x=><option key={x} value={x}/>)}</datalist>
+        <Modal open={!!edit} onClose={()=>setEdit(null)} title={edit&&edit.id?"Edit check "+edit.sr:"Add check"} wide>
+          {edit && <ClCheckEditor c={edit} onSave={saveCheck} onClose={()=>setEdit(null)}/>}
+        </Modal>
+      </div>)}
+    </div>
+  );
+}
+
+/* PIN gate for the PM and directors' links */
+function ChecklistGate({mode, notify}){
+  const key = "ccpt_cl_"+mode;
+  const [ok, setOk] = useState(()=>{ try{ return localStorage.getItem(key)==="1"; }catch(e){ return false; } });
+  const [pin, setPin] = useState(""); const [err, setErr] = useState(false); const [set, setSet] = useState(null);
+  useEffect(()=>{ const r=DB.ref(CL_PATH+"/settings"); const h=r.on("value",s=>setSet(s.val()||{})); return ()=>r.off("value",h); },[]);
+  const want = set ? (mode==="pm" ? (set.pmPin||CL_DEFAULT_PINS.pm) : (set.bodPin||CL_DEFAULT_PINS.bod)) : null;
+  const login = () => { if(want && pin===want){ setOk(true); try{ localStorage.setItem(key,"1"); }catch(e){} } else setErr(true); };
+  const logout = () => { setOk(false); try{ localStorage.removeItem(key); }catch(e){} };
+  return (
+    <div className="min-h-screen" style={{background:"var(--cream)"}}>
+      <div style={{background:"linear-gradient(135deg,#1A1410,#3D2B1F)"}} className="px-4 py-3 flex justify-between items-center sticky top-0 z-40">
+        <span className="playfair text-white font-semibold">✅ PSIPL Monthly Checklist{mode==="bod"?" – Directors":""}</span>
+        <span className="text-amber-300/70 text-[11px]">The Residency · CCPT</span>
+      </div>
+      {!ok ? (
+        <div className="max-w-sm mx-auto px-4 py-12"><div className="bg-white rounded-2xl border border-amber-100 shadow-sm p-6">
+          <h2 className="playfair text-xl font-bold text-amber-900 mb-4 text-center">Enter PIN</h2>
+          <input type="password" inputMode="numeric" value={pin} autoFocus onChange={e=>{setPin(e.target.value);setErr(false);}}
+            onKeyDown={e=>e.key==="Enter"&&login()} className={INP+" text-center text-lg tracking-widest"} placeholder="••••"/>
+          {err && <p className="text-red-600 text-xs font-semibold mt-2 text-center">Incorrect PIN</p>}
+          <button onClick={login} disabled={!want} className="btn-gold w-full py-3 rounded-xl text-sm mt-4">{want?"Open checklist →":"Loading…"}</button>
+        </div></div>
+      ) : <ChecklistModule mode={mode} notify={notify} onExit={logout}/>}
+    </div>);
+}
+
 function App() {
   const [records,    setRecords]    = useState([]);
   const [loaded,     setLoaded]     = useState(false);
@@ -1314,6 +1809,8 @@ function App() {
       if(h==="#admin"||h==="#/admin"){ setView("admin"); }
       else if(h==="#calls"||h==="#/calls"){ setView("calls"); }
       else if(h==="#status"||h==="#/status"){ setView("status"); }
+      else if(h==="#checklist"||h==="#/checklist"){ setView("clpm"); }
+      else if(h==="#psipl"||h==="#/psipl"){ setView("clbod"); }
     };
     go();
     window.addEventListener("hashchange", go);
@@ -2457,6 +2954,9 @@ function App() {
                 ledgerAsOf={ledger&&ledger.meta?ledger.meta.asof:null}/>
   );
 
+  /* ══════════ PSIPL CHECKLIST (#checklist PM, #psipl directors) ══════════ */
+  if(view==="clpm"||view==="clbod") return (<>{toast && <Toast {...toast}/>}<ChecklistGate mode={view==="clpm"?"pm":"bod"} notify={notify}/></>);
+
   /* ══════════ CALLER APP (#calls) ══════════ */
   if(view==="calls") return (
     <div className="min-h-screen" style={{background:"var(--cream)"}}>
@@ -2721,7 +3221,7 @@ function App() {
         {/* Tab bar */}
         <div className="bg-white border-b border-amber-100 px-4 sticky top-[57px] z-30">
           <div className="max-w-7xl mx-auto flex gap-1">
-            {[["directory","👥 Directory"],["dues","💰 Dues"],["calls","📞 Calls"],["reports","📄 Reports"]].map(([k,l])=>(
+            {[["directory","👥 Directory"],["dues","💰 Dues"],["calls","📞 Calls"],["psipl","✅ PSIPL"],["reports","📄 Reports"]].map(([k,l])=>(
               <button key={k} onClick={()=>setAdminTab(k)}
                 className={`px-4 py-3 text-sm font-semibold border-b-2 transition-colors ${adminTab===k?"border-amber-600 text-amber-800":"border-transparent text-gray-400 hover:text-amber-700"}`}>
                 {l}
@@ -3067,6 +3567,9 @@ function App() {
           <CallsModule mode="admin" duesRows={duesRows} calls={calls} callers={callers} ledger={ledger}
                        ageMap={ageMap} notify={notify} onExit={()=>{}} osAsOn={asOnDate}/>
         </div>
+
+        {/* ══════════ PSIPL CHECKLIST TAB ══════════ */}
+        {adminTab==="psipl" && <ChecklistModule mode="admin" notify={notify} onExit={null}/>}
 
         {/* ══════════ REPORTS TAB ══════════ */}
         <div className="max-w-7xl mx-auto px-4 py-7" style={{display: adminTab==="reports"?"block":"none"}}>
