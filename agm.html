@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>CCPT First AGM — Attendance | The Residency City Center Patna</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+<style>
+:root{--gold:#B8860B;--gold2:#D4A017;--pale:#F5E6C0;--cream:#FAF7F2;--dark:#1A1410;--mut:#6b6257;--line:#e9dfcc}
+*{box-sizing:border-box}
+body{margin:0;font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--dark)}
+.pf{font-family:'Playfair Display',serif}
+header{background:linear-gradient(135deg,#1c1917,#292524);color:#fff;padding:22px 16px 18px;text-align:center}
+header .t1{font-size:11px;letter-spacing:3px;color:var(--gold2);text-transform:uppercase}
+header h1{margin:6px 0 4px;font-size:22px}
+header .t2{font-size:13px;color:#d6d3d1}
+.wrap{max-width:640px;margin:0 auto;padding:16px}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:14px;box-shadow:0 1px 3px rgba(0,0,0,.04)}
+label.q{display:block;font-weight:600;font-size:14px;margin:14px 0 6px}
+label.q:first-child{margin-top:0}
+.req{color:#b91c1c}
+.hint{font-size:12px;color:var(--mut);margin-top:4px}
+input,select,textarea{width:100%;padding:11px 12px;border:1px solid #d6cdbb;border-radius:10px;font:inherit;font-size:15px;background:#fff}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--gold);box-shadow:0 0 0 3px rgba(184,134,11,.12)}
+.seg{display:flex;gap:8px;flex-wrap:wrap}
+.seg button{flex:1;min-width:96px;padding:11px 10px;border:1px solid #d6cdbb;background:#fff;border-radius:10px;font:inherit;font-size:14px;cursor:pointer}
+.seg button.on{border-color:var(--gold);background:#FFF8E6;color:#7a5600;font-weight:600;box-shadow:0 0 0 2px rgba(184,134,11,.15)}
+.btn{display:block;width:100%;padding:14px;border:none;border-radius:12px;background:linear-gradient(135deg,#B8860B,#D4A017);color:#fff;font:inherit;font-weight:700;font-size:16px;cursor:pointer;margin-top:18px}
+.btn:disabled{opacity:.55}
+.btn2{padding:9px 12px;border:1px solid var(--gold);background:#fff;color:#7a5600;border-radius:10px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.msg{padding:12px;border-radius:10px;font-size:14px;margin-top:12px;display:none}
+.msg.ok{display:block;background:#D1FAE5;color:#065F46;border:1px solid #6EE7B7}
+.msg.err{display:block;background:#FEE2E2;color:#991B1B;border:1px solid #FCA5A5}
+.msg.info{display:block;background:#FEF3C7;color:#92400E;border:1px solid #FDE68A}
+.done{text-align:center;padding:26px 18px}
+.done .tick{font-size:44px}
+.kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+@media(min-width:560px){.kpis{grid-template-columns:repeat(4,1fr)}}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 12px}
+.kpi .v{font-size:28px;font-weight:700;line-height:1.1}
+.kpi .l{font-size:12px;color:var(--mut);margin-top:4px}
+.kpi.hl{background:linear-gradient(135deg,#1c1917,#292524);color:#fff;border-color:#292524}
+.kpi.hl .l{color:#d6d3d1}.kpi.hl .v{color:var(--gold2)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:8px 6px;border-bottom:1px solid #efe7d8;text-align:left;vertical-align:top}
+th{background:#FBF5E8;font-size:12px;color:#5b4a2a;position:sticky;top:0}
+.pill{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600}
+.p-m{background:#DBEAFE;color:#1E40AF}.p-d{background:#FEF3C7;color:#92400E}.p-r{background:#EDE9FE;color:#5B21B6}.p-n{background:#F3F4F6;color:#6B7280}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.sp{flex:1}
+.small{font-size:12px;color:var(--mut)}
+.bar{height:8px;background:#f1eadb;border-radius:99px;overflow:hidden;margin-top:6px}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,#B8860B,#D4A017)}
+.hide{display:none}
+footer{text-align:center;font-size:11px;color:#a8a29e;padding:10px 0 24px}
+</style>
+</head>
+<body>
+<header>
+  <div class="t1">The Residency · City Centre Patna</div>
+  <h1 class="pf">First Annual General Meeting</h1>
+  <div class="t2">CCPT Awasiya Parisar Sanrakshan Association<br/>Sunday, 27 December 2026 · 3:00 PM · Residency Banquet</div>
+</header>
+
+<!-- ===================== FORM ===================== -->
+<div class="wrap" id="formView">
+  <div class="card" id="formCard">
+    <div class="small" style="margin-bottom:12px">Please confirm your attendance so that seating and refreshments can be arranged. Up to two persons from each flat.</div>
+
+    <label class="q">Flat number <span class="req">*</span></label>
+    <select id="flat"><option value="">Loading flats…</option></select>
+    <div class="hint">Tower and flat with owner's name, as per The Residency directory</div>
+    <div id="otherWrap" class="hide"><input id="otherFlat" placeholder="Write your flat number, e.g. A-806" style="margin-top:8px"/></div>
+
+    <label class="q">Will you attend the AGM? <span class="req">*</span></label>
+    <div class="seg" id="segAttend">
+      <button type="button" data-v="Yes">Yes, attending</button>
+      <button type="button" data-v="No">Not attending</button>
+    </div>
+
+    <div id="attendBlock">
+      <label class="q">Attending as <span class="req">*</span></label>
+      <div class="seg" id="segAs">
+        <button type="button" data-v="Shareholder">Shareholder</button>
+        <button type="button" data-v="Director">Director</button>
+        <button type="button" data-v="Resident">Resident</button>
+      </div>
+
+      <label class="q">Number of persons attending <span class="req">*</span></label>
+      <div class="seg" id="segPax">
+        <button type="button" data-v="1">1</button>
+        <button type="button" data-v="2">2</button>
+      </div>
+    </div>
+
+    <label class="q">Name of person(s) <span class="req">*</span></label>
+    <input id="name" placeholder="e.g. Ramesh Kumar, Sunita Kumar"/>
+
+    <label class="q">Mobile number</label>
+    <input id="mobile" inputmode="numeric" maxlength="13" placeholder="10-digit mobile (optional)"/>
+
+    <label class="q">Any point you would like to raise (optional)</label>
+    <textarea id="remarks" rows="2"></textarea>
+
+    <button class="btn" id="submitBtn">Submit</button>
+    <div class="msg" id="formMsg"></div>
+  </div>
+
+  <div class="card done hide" id="doneCard">
+    <div class="tick">✅</div>
+    <h2 class="pf" style="margin:8px 0">Thank you</h2>
+    <div id="doneText" class="small" style="font-size:14px"></div>
+    <button class="btn2" style="margin-top:16px" onclick="resetForm()">Submit for another flat</button>
+  </div>
+</div>
+
+<!-- ===================== DASHBOARD ===================== -->
+<div class="wrap hide" id="dashView">
+  <div class="row" style="margin-bottom:12px">
+    <div class="pf" style="font-size:20px;font-weight:700">Attendance dashboard</div>
+    <div class="sp"></div>
+    <span class="small" id="liveTag">● live</span>
+  </div>
+  <div class="kpis" id="kpis"></div>
+
+  <div class="card" style="margin-top:14px">
+    <div style="font-weight:700;margin-bottom:8px">Tower-wise</div>
+    <div id="towers"></div>
+  </div>
+
+  <div class="card">
+    <div class="row" style="margin-bottom:10px">
+      <div style="font-weight:700">Responses</div><div class="sp"></div>
+      <select id="filt" style="width:auto;padding:7px 10px;font-size:13px">
+        <option value="all">All</option><option value="Yes">Attending</option><option value="No">Not attending</option>
+      </select>
+    </div>
+    <div style="max-height:60vh;overflow:auto"><table><thead><tr><th>#</th><th>Flat</th><th>Name</th><th>As</th><th>Pax</th><th>Time</th></tr></thead><tbody id="tbody"></tbody></table></div>
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <button class="btn2" onclick="shareWA()">Share summary on WhatsApp</button>
+      <button class="btn2" onclick="downloadCSV()">Download CSV</button>
+      <button class="btn2" onclick="location.hash='';">Open form</button>
+    </div>
+    <div class="small" style="margin-top:10px">Flats not yet responded: <b id="pendingCount">–</b> of <span id="totalFlats">–</span></div>
+  </div>
+</div>
+
+<footer>CCPT Resident Directory · AGM attendance v1.1</footer>
+
+<script>
+var FIREBASE_CONFIG={
+  apiKey:"AIzaSyBJcohYrAYOMn-C_qdbPXMwOeMyGy8Sw1M",
+  authDomain:"fintech-nd.firebaseapp.com",
+  databaseURL:"https://fintech-nd-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId:"fintech-nd",
+  storageBucket:"fintech-nd.firebasestorage.app",
+  messagingSenderId:"577595905463",
+  appId:"1:577595905463:web:69beb0a824b0d972560432"
+};
+firebase.initializeApp(FIREBASE_CONFIG);
+var DB=firebase.database();
+var CONTACTS_PATH="society/contacts/v1";
+var RESP_PATH="society/agm/2026-12-27/attendance";
+
+var flats=[];      // {unitNo, label, tower, sort}
+var responses={};  // key -> record
+var state={attend:"",as:"",pax:""};
+var updateOk=false;
+
+function toArr(v){ if(!v) return []; var a=Array.isArray(v)?v:Object.keys(v).map(function(k){return v[k];}); return a.filter(function(x){return x!==null&&x!==undefined;}); }
+function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];}); }
+function titleName(n){ n=String(n||"").trim().replace(/^(mr|mrs|ms|dr|m\/s)\.?\s+/i,""); return n.toLowerCase().replace(/\b[a-z]/g,function(c){return c.toUpperCase();}); }
+function flatCode(u){ // CCPRA0801 -> A-801 ; CCPRA0002 -> A-G02
+  var t=u.charAt(4), fl=parseInt(u.substr(5,2),10), n=u.substr(7,2);
+  return t+"-"+(fl===0?"G"+n:String(fl)+n);
+}
+function fmtTime(ts){ if(!ts) return ""; var d=new Date(ts); return d.toLocaleTimeString("en-IN",{hour:"2-digit",minute:"2-digit"}); }
+
+// ---------- segmented buttons ----------
+function bindSeg(id,key){
+  var box=document.getElementById(id);
+  box.addEventListener("click",function(e){
+    var b=e.target.closest("button"); if(!b) return;
+    state[key]=b.getAttribute("data-v");
+    [].forEach.call(box.querySelectorAll("button"),function(x){x.classList.toggle("on",x===b);});
+    if(key==="attend") document.getElementById("attendBlock").style.display=(state.attend==="No")?"none":"";
+  });
+}
+bindSeg("segAttend","attend"); bindSeg("segAs","as"); bindSeg("segPax","pax");
+
+// ---------- load flats ----------
+DB.ref(CONTACTS_PATH).once("value").then(function(snap){
+  flats=toArr(snap.val()).filter(function(r){return r.unitNo;}).map(function(r){
+    var u=String(r.unitNo), fl=parseInt(u.substr(5,2),10);
+    return {unitNo:u, tower:u.charAt(4), code:flatCode(u), owner:titleName(r.ownerName), sort:u.charAt(4)+("0"+fl).slice(-2)+u.substr(7,2)};
+  }).sort(function(a,b){return a.sort<b.sort?-1:1;});
+  var sel=document.getElementById("flat");
+  var html='<option value="">— Select your flat —</option>';
+  ["A","B"].forEach(function(t){
+    html+='<optgroup label="Tower '+t+'">';
+    flats.filter(function(f){return f.tower===t;}).forEach(function(f){ html+='<option value="'+f.unitNo+'">'+esc(f.code+" – "+f.owner)+'</option>'; });
+    html+='</optgroup>';
+  });
+  html+='<option value="OTHER">Other (flat not listed)</option>';
+  sel.innerHTML=html;
+  document.getElementById("totalFlats").textContent=flats.length;
+  renderDash();
+}).catch(function(e){ showMsg("err","Could not load flat list. Please check internet and refresh. ("+e.message+")"); });
+
+document.getElementById("flat").addEventListener("change",function(){
+  var v=this.value;
+  document.getElementById("otherWrap").classList.toggle("hide",v!=="OTHER");
+  updateOk=false;
+  if(responses[v] && v!=="OTHER") showMsg("info","⚠️ A reply has already been submitted for this flat. If you submit again, the earlier reply will be replaced.");
+  else hideMsg();
+});
+
+function showMsg(cls,txt){ var m=document.getElementById("formMsg"); m.className="msg "+cls; m.innerHTML=txt; }
+function hideMsg(){ document.getElementById("formMsg").className="msg"; }
+
+// ---------- submit ----------
+document.getElementById("submitBtn").addEventListener("click",function(){
+  var flat=document.getElementById("flat").value;
+  var other=document.getElementById("otherFlat").value.trim().toUpperCase();
+  var name=document.getElementById("name").value.trim();
+  var mobile=document.getElementById("mobile").value.replace(/[^0-9+]/g,"");
+  var remarks=document.getElementById("remarks").value.trim();
+  if(!flat) return showMsg("err","Please select your flat.");
+  if(flat==="OTHER" && !other) return showMsg("err","Please write your flat number.");
+  if(!state.attend) return showMsg("err","Please select whether you will attend.");
+  if(state.attend==="Yes" && !state.as) return showMsg("err","Please select Shareholder, Director or Resident.");
+  if(state.attend==="Yes" && !state.pax) return showMsg("err","Please select number of persons.");
+  if(!name) return showMsg("err","Please enter the name of person(s).");
+  if(mobile && mobile.replace(/^\+?91/,"").length!==10) return showMsg("err","Please enter a valid 10-digit mobile number, or leave it blank.");
+
+  var key, code, owner="";
+  if(flat==="OTHER"){ code=other.replace(/[^A-Z0-9-]/g,"").slice(0,12)||"OTHER"; key="OTHER_"+code.replace(/[^A-Z0-9]/g,""); }
+  else { var f=flats.filter(function(x){return x.unitNo===flat;})[0]; key=flat; code=f?f.code:flat; owner=f?f.owner:""; }
+  var rec={key:key, unitNo:flat==="OTHER"?"":flat, flat:code, owner:owner, tower:code.charAt(0),
+    attend:state.attend, as:state.attend==="Yes"?state.as:"", pax:state.attend==="Yes"?parseInt(state.pax,10):0,
+    name:name.slice(0,120), mobile:mobile.slice(0,13), remarks:remarks.slice(0,500), ts:Date.now()};
+  if(responses[key] && !updateOk){
+    showMsg("info","⚠️ A reply has already been submitted for this flat. Do you want to update it?"+
+      '<div class="row" style="margin-top:10px"><button class="btn2" type="button" onclick="confirmUpdate()">Yes, update reply</button>'+
+      '<button class="btn2" type="button" style="border-color:#d6cdbb;color:#57534e" onclick="cancelUpdate()">No, keep earlier reply</button></div>');
+    return;
+  }
+  if(responses[key] && responses[key].firstTs) rec.firstTs=responses[key].firstTs; else rec.firstTs=rec.ts;
+  rec.updated=!!responses[key];
+
+  var btn=this; btn.disabled=true; btn.textContent="Saving…";
+  DB.ref(RESP_PATH+"/"+key).set(rec).then(function(){
+    btn.disabled=false; btn.textContent="Submit"; updateOk=false;
+    document.getElementById("formCard").classList.add("hide");
+    document.getElementById("doneCard").classList.remove("hide");
+    document.getElementById("doneText").innerHTML = rec.attend==="Yes"
+      ? (rec.updated?"Reply updated. ":"")+"Attendance recorded for <b>"+esc(rec.flat)+"</b> — "+rec.pax+" person(s).<br/>See you at 3:00 PM at the Residency Banquet."
+      : (rec.updated?"Reply updated. ":"")+"Recorded for <b>"+esc(rec.flat)+"</b> as not attending. Thank you for letting us know.";
+    window.scrollTo(0,0);
+  }).catch(function(e){ btn.disabled=false; btn.textContent="Submit"; showMsg("err","Could not save. Please try again. ("+esc(e.message)+")"); });
+});
+
+function confirmUpdate(){ updateOk=true; document.getElementById("submitBtn").click(); }
+function cancelUpdate(){ updateOk=false; resetForm(); }
+function resetForm(){
+  updateOk=false;
+  ["flat","otherFlat","name","mobile","remarks"].forEach(function(id){document.getElementById(id).value="";});
+  state={attend:"",as:"",pax:""};
+  [].forEach.call(document.querySelectorAll(".seg button"),function(b){b.classList.remove("on");});
+  document.getElementById("attendBlock").style.display="";
+  document.getElementById("otherWrap").classList.add("hide");
+  hideMsg();
+  document.getElementById("doneCard").classList.add("hide");
+  document.getElementById("formCard").classList.remove("hide");
+}
+
+// ---------- live responses ----------
+DB.ref(RESP_PATH).on("value",function(snap){
+  responses={}; var v=snap.val()||{};
+  Object.keys(v).forEach(function(k){ if(v[k]) responses[k]=v[k]; });
+  renderDash();
+});
+
+function stats(){
+  var list=Object.keys(responses).map(function(k){return responses[k];});
+  var yes=list.filter(function(r){return r.attend==="Yes";});
+  var s={list:list, yes:yes, no:list.filter(function(r){return r.attend==="No";}).length,
+    pax:yes.reduce(function(a,r){return a+(parseInt(r.pax,10)||0);},0),
+    sh:yes.filter(function(r){return r.as==="Shareholder"||r.as==="Member";}).length,
+    dir:yes.filter(function(r){return r.as==="Director";}).length,
+    res:yes.filter(function(r){return r.as==="Resident";}).length, tw:{}};
+  ["A","B"].forEach(function(t){
+    var tot=flats.filter(function(f){return f.tower===t;}).length;
+    var ty=yes.filter(function(r){return r.tower===t;});
+    s.tw[t]={tot:tot, flats:ty.length, pax:ty.reduce(function(a,r){return a+(parseInt(r.pax,10)||0);},0)};
+  });
+  return s;
+}
+
+function renderDash(){
+  if(document.getElementById("dashView").classList.contains("hide")) return;
+  var s=stats();
+  document.getElementById("kpis").innerHTML=
+    '<div class="kpi hl"><div class="v">'+s.pax+'</div><div class="l">Total persons (for refreshments)</div></div>'+
+    '<div class="kpi"><div class="v">'+s.yes.length+'</div><div class="l">Flats attending</div></div>'+
+    '<div class="kpi"><div class="v">'+s.sh+' · '+s.dir+' · '+s.res+'</div><div class="l">Shareholders · Directors · Residents (flats)</div></div>'+
+    '<div class="kpi"><div class="v">'+s.no+'</div><div class="l">Flats not attending</div></div>';
+  var th="";
+  ["A","B"].forEach(function(t){ var x=s.tw[t]; var pct=x.tot?Math.round(x.flats*100/x.tot):0;
+    th+='<div style="margin:8px 0 12px"><div class="row"><b>Tower '+t+'</b><div class="sp"></div><span class="small">'+x.flats+' of '+x.tot+' flats · '+x.pax+' persons</span></div><div class="bar"><i style="width:'+pct+'%"></i></div></div>'; });
+  document.getElementById("towers").innerHTML=th;
+  var f=document.getElementById("filt").value;
+  var rows=s.list.filter(function(r){return f==="all"||r.attend===f;}).sort(function(a,b){return String(a.flat).localeCompare(String(b.flat),undefined,{numeric:true});});
+  document.getElementById("tbody").innerHTML=rows.length?rows.map(function(r,i){
+    var pill=r.attend!=="Yes"?'<span class="pill p-n">Not attending</span>':(r.as==="Director"?'<span class="pill p-d">Director</span>':(r.as==="Resident"?'<span class="pill p-r">Resident</span>':'<span class="pill p-m">Shareholder</span>'));
+    return '<tr><td>'+(i+1)+'</td><td><b>'+esc(r.flat)+'</b></td><td>'+esc(r.name)+(r.mobile?'<div class="small">'+esc(r.mobile)+'</div>':'')+(r.remarks?'<div class="small">💬 '+esc(r.remarks)+'</div>':'')+'</td><td>'+pill+'</td><td>'+(r.pax||0)+'</td><td class="small">'+fmtTime(r.ts)+'</td></tr>';
+  }).join(""):'<tr><td colspan="6" class="small" style="text-align:center;padding:16px">No responses yet</td></tr>';
+  var responded={}; s.list.forEach(function(r){ if(r.unitNo) responded[r.unitNo]=1; });
+  document.getElementById("pendingCount").textContent=flats.filter(function(x){return !responded[x.unitNo];}).length;
+}
+document.getElementById("filt").addEventListener("change",renderDash);
+
+function shareWA(){
+  var s=stats(); var t=new Date().toLocaleTimeString("en-IN",{hour:"2-digit",minute:"2-digit"});
+  var txt="*CCPT First AGM – Attendance (as at "+t+")*\n"+
+    "Total persons: *"+s.pax+"*\nFlats attending: "+s.yes.length+"\n"+
+    "Shareholders: "+s.sh+" | Directors: "+s.dir+" | Residents: "+s.res+"\nNot attending: "+s.no+"\n"+
+    "Tower A: "+s.tw.A.flats+" flats, "+s.tw.A.pax+" persons\nTower B: "+s.tw.B.flats+" flats, "+s.tw.B.pax+" persons";
+  window.open("https://wa.me/?text="+encodeURIComponent(txt),"_blank");
+}
+function downloadCSV(){
+  var s=stats(); var h=["Flat","Owner (directory)","Attending","As","Persons","Name","Mobile","Remarks","Time"];
+  var q=function(v){v=String(v==null?"":v); return '"'+v.replace(/"/g,'""')+'"';};
+  var lines=[h.map(q).join(",")].concat(s.list.sort(function(a,b){return String(a.flat).localeCompare(String(b.flat),undefined,{numeric:true});}).map(function(r){
+    return [r.flat,r.owner,r.attend,r.as,r.pax,r.name,r.mobile,r.remarks,new Date(r.ts).toLocaleString("en-IN")].map(q).join(",");}));
+  var blob=new Blob(["\ufeff"+lines.join("\n")],{type:"text/csv"}); var a=document.createElement("a");
+  a.href=URL.createObjectURL(blob); a.download="CCPT_AGM_27-12-2026_Attendance.csv"; a.click();
+}
+
+// ---------- routing: agm.html = form, agm.html#dashboard = dashboard ----------
+function route(){
+  var dash=location.hash.replace("#","").toLowerCase()==="dashboard";
+  document.getElementById("formView").classList.toggle("hide",dash);
+  document.getElementById("dashView").classList.toggle("hide",!dash);
+  renderDash();
+}
+window.addEventListener("hashchange",route); route();
+</script>
+</body>
+</html>
